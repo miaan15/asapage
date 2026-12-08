@@ -1,8 +1,0 @@
-CompileFlags:
-  Add:
-    - -xc
-    - -std=c99
-    - -I
-    - C:/Users/miaan15/code/asapage/raylib/src
-    - -I
-    - C:/Users/miaan15/code/asapage/src
