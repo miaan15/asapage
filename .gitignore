@@ -1,9 +1,8 @@
-build/
-vendor/_out/
-
-cache/
-asset/test/
-
-.cache/
-.vscode/
-.idea/
+*.exe
+*.out
+*.rdi
+*.def
+asapage
+.clangd
+raylib/
+PROJECT_GUIDE.md

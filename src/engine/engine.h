@@ -1,0 +1,172 @@
+#ifndef ENGINE_ENGINE_H
+#define ENGINE_ENGINE_H
+
+#include "internal.h"
+#include "file.h"
+#include "input.h"
+#include "graphics/graphics.h"
+#include "ui/ui.h"
+
+typedef struct {
+    i32 tps;
+} EngineConfigs;
+
+GLOBAL EngineConfigs engine_configs = {
+    .tps = 20,
+};
+
+#define WINDOW_WIDTH_DEFAULT        1280
+#define WINDOW_HEIGHT_DEFAULT       720
+#define OMNI_ARENA_SIZE_DEFAULT     MB(700)
+#define TICK_ARENA_SIZE_DEFAULT     MB(100)
+#define FRAME_ARENA_SIZE_DEFAULT    MB(100)
+#define FILE_ARENA_SIZE_DEFAULT     MB(16)
+
+typedef struct {
+    usize       core_omni_arena_size;
+    i32         core_max_str_len;
+    i32         core_str_cap;
+    i32         core_max_log_msg_len;
+    i32         core_log_cache_cap;
+
+    i32         window_width;
+    i32         window_height;
+    const char* window_name;
+
+    usize       tick_arena_size;
+    usize       frame_arena_size;
+    usize       file_arena_size;
+} EngineDesc;
+
+#define ENGINE_DESC_DEFAULT ((EngineDesc){ \
+    .core_omni_arena_size = OMNI_ARENA_SIZE_DEFAULT, \
+    .core_max_str_len     = 1024,                    \
+    .core_str_cap         = 1024,                    \
+    .core_max_log_msg_len = 1024,                    \
+    .core_log_cache_cap   = 1024,                    \
+    .window_width         = WINDOW_WIDTH_DEFAULT,    \
+    .window_height        = WINDOW_HEIGHT_DEFAULT,   \
+    .window_name          = "",                      \
+    .tick_arena_size      = TICK_ARENA_SIZE_DEFAULT, \
+    .frame_arena_size     = FRAME_ARENA_SIZE_DEFAULT,\
+    .file_arena_size      = FILE_ARENA_SIZE_DEFAULT, \
+})
+
+INTERNAL void engine_init(EngineDesc* desc) {
+    RuntimeDesc runtime_desc = {
+        .omni_arena_size = desc->core_omni_arena_size,
+        .max_str_len     = desc->core_max_str_len,
+        .str_cap         = desc->core_str_cap,
+        .max_log_msg_len = desc->core_max_log_msg_len,
+        .log_cache_cap   = desc->core_log_cache_cap,
+    };
+    runtime_init(&runtime_desc);
+
+    const char* window_name = (desc->window_name != NULL) ? desc->window_name : "";
+    SetConfigFlags(FLAG_WINDOW_UNDECORATED);
+    InitWindow(desc->window_width, desc->window_height, window_name);
+
+    // arenas carved from omni_arena
+    arena_init_over(&tick_arena_buf[0],  arena_alloc(&omni_arena, desc->tick_arena_size),  desc->tick_arena_size);
+    arena_init_over(&tick_arena_buf[1],  arena_alloc(&omni_arena, desc->tick_arena_size),  desc->tick_arena_size);
+    tick_arena_cur_idx = 0;
+
+    arena_init_over(&frame_arena_buf[0], arena_alloc(&omni_arena, desc->frame_arena_size), desc->frame_arena_size);
+    arena_init_over(&frame_arena_buf[1], arena_alloc(&omni_arena, desc->frame_arena_size), desc->frame_arena_size);
+    frame_arena_cur_idx = 0;
+
+    arena_init_over(&file_arena,         arena_alloc(&omni_arena, desc->file_arena_size),  desc->file_arena_size);
+
+    tick_arena_ptr  = &tick_arena_buf[tick_arena_cur_idx];
+    frame_arena_ptr = &frame_arena_buf[frame_arena_cur_idx];
+
+    // screen
+    screen_width  = GetScreenWidth();
+    screen_height = GetScreenHeight();
+
+    // time
+    time_realtime_last_frame = (f32)GetTime();
+
+    // sys
+    file_sys_init();
+    input_sys_init();
+
+    GraphicsSysDesc gfx_desc = GRAPHICS_SYS_DESC_DEFAULT;
+    graphics_sys_init(&gfx_desc);
+
+    UISysDesc ui_desc = UI_SYS_DESC_DEFAULT;
+    ui_sys_init(&ui_desc);
+}
+
+INTERNAL void engine_destroy(void) {
+    CloseWindow();
+    arena_destroy(&omni_arena);
+}
+
+INTERNAL bool engine_on_frame(void) {
+    // arena swap
+    frame_arena_cur_idx = 1 - frame_arena_cur_idx;
+    frame_arena_ptr     = &frame_arena_buf[frame_arena_cur_idx];
+    arena_reset(frame_arena_ptr);
+
+    // update time
+    time_realtime_cur        = (f32)GetTime();
+    time_realtime_delta      = time_realtime_cur - time_realtime_last_frame;
+    time_realtime_last_frame = time_realtime_cur;
+    tick_accumulated_time   += time_realtime_delta;
+
+    // cache input for tick
+    input_update_frame();
+
+    // screen
+    if (IsWindowResized()) {
+        screen_width  = GetScreenWidth();
+        screen_height = GetScreenHeight();
+    }
+
+    bool should_close = WindowShouldClose() || input_is_key_down(KEY_ESCAPE);
+    return !should_close;
+}
+
+INTERNAL bool engine_on_tick(void) {
+    time_delta = 1.0f / (f32)engine_configs.tps;
+    bool is_on_tick = tick_accumulated_time > time_delta;
+    if (is_on_tick) {
+        tick_accumulated_time -= time_delta;
+
+        // arena swap
+        tick_arena_cur_idx = 1 - tick_arena_cur_idx;
+        tick_arena_ptr     = &tick_arena_buf[tick_arena_cur_idx];
+        arena_reset(tick_arena_ptr);
+
+        input_update_tick();
+        graphics_update_tick();
+    }
+    return is_on_tick;
+}
+
+INTERNAL void engine_update_frame_late(void) {
+    interpolate_alpha = tick_accumulated_time / time_delta;
+
+    graphics_update_frame();
+    ui_update_frame();
+}
+
+INTERNAL void engine_draw_begin(void) {
+    engine_update_frame_late();
+
+    BeginDrawing();
+    ClearBackground(BLACK);
+}
+
+INLINE void engine_draw_game(void) { graphics_draw(); }
+INLINE void engine_draw_ui(void)   { ui_draw(); }
+
+INTERNAL void engine_draw_end(void) {
+    DrawFPS(10, 10);
+    EndDrawing();
+}
+
+INLINE isize engine_mem_offset(void* ptr) { return (char*)ptr - (char*)omni_arena.buf; }
+
+#endif
