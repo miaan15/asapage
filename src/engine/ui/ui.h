@@ -70,12 +70,19 @@ INTERNAL void ui_sys_init(UISysDesc* desc) {
     ui_sys.select_mode = UI_SELECT_MODE_RESET;
 }
 
+// hidden cursor (FPS mode) has no usable mouse position -> use screen center (crosshair)
+INLINE Vector2 _ui_select_pos(void) {
+    if (IsCursorHidden()) {
+        return (Vector2){ (f32)screen_width * 0.5f, (f32)screen_height * 0.5f };
+    }
+    return input_mouse_pos();
+}
+
 INTERNAL bool _ui_raycast_object(Vector2 screen_pos, ObjectKey* out_key) {
     assert(out_key != NULL);
 
     Ray ray = GetScreenToWorldRay(screen_pos, graphics_sys.camera);
 
-    const f32 SELECT_RADIUS = 1.0f;
     f32  closest_dist = FLT_MAX;
     bool has_hit      = false;
 
@@ -83,7 +90,12 @@ INTERNAL bool _ui_raycast_object(Vector2 screen_pos, ObjectKey* out_key) {
     Object* iter_object = NULL;
     ObjectKey key;
     while (object_pool_iterate(&object_sys.object_pool, &_pool_idx, &iter_object, &key)) {
-        RayCollision collision = GetRayCollisionSphere(ray, iter_object->frame_pos, SELECT_RADIUS);
+        Matrix mat_scale = MatrixScale(iter_object->scale.x, iter_object->scale.y, iter_object->scale.z);
+        Matrix mat_rot   = QuaternionToMatrix(iter_object->frame_rot);
+        Matrix mat_trans = MatrixTranslate(iter_object->frame_pos.x, iter_object->frame_pos.y, iter_object->frame_pos.z);
+        Matrix transform = MatrixMultiply(MatrixMultiply(mat_scale, mat_rot), mat_trans);
+
+        RayCollision collision = GetRayCollisionMesh(ray, iter_object->mesh, transform);
         if (collision.hit && collision.distance < closest_dist) {
             closest_dist = collision.distance;
             *out_key     = key;
@@ -140,12 +152,12 @@ INTERNAL void ui_update_frame(void) {
     if (input_is_mouse_down(MOUSE_BUTTON_LEFT)) {
         ui_sys.is_selecting         = true;
         ui_sys.is_dragbox           = false;
-        ui_sys.select_dragbox_begin = input_mouse_pos();
+        ui_sys.select_dragbox_begin = _ui_select_pos();
     }
 
     if (ui_sys.is_selecting && !ui_sys.is_dragbox) {
         const f32 DRAGBOX_THRESHOLD = 6.0f;
-        Vector2 mouse_pos = input_mouse_pos();
+        Vector2 mouse_pos = _ui_select_pos();
         f32 dx = mouse_pos.x - ui_sys.select_dragbox_begin.x;
         f32 dy = mouse_pos.y - ui_sys.select_dragbox_begin.y;
         if ((dx * dx + dy * dy) >= (DRAGBOX_THRESHOLD * DRAGBOX_THRESHOLD)) {
@@ -154,7 +166,7 @@ INTERNAL void ui_update_frame(void) {
     }
 
     if (input_is_mouse_up(MOUSE_BUTTON_LEFT) && ui_sys.is_selecting) {
-        Vector2    mouse_pos          = input_mouse_pos();
+        Vector2    mouse_pos          = _ui_select_pos();
         ObjectKey* selecting_list_buf = NULL;
         i32        selecting_list_len = 0;
 
@@ -212,7 +224,7 @@ INTERNAL void ui_update_frame(void) {
 
 INTERNAL void ui_draw(void) {
     if (ui_sys.is_selecting && ui_sys.is_dragbox) {
-        Vector2 mouse_pos = input_mouse_pos();
+        Vector2 mouse_pos = _ui_select_pos();
         Vector2 min_pos = {
             fminf(ui_sys.select_dragbox_begin.x, mouse_pos.x),
             fminf(ui_sys.select_dragbox_begin.y, mouse_pos.y),

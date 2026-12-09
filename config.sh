@@ -33,7 +33,7 @@ config() {
 
   if [ -n "$ok_raylib" ] && [ ! -e "$raylib_lib" ]; then
     echo "Building raylib..."
-    if ! ( make -C "$raylib_dir/src" PLATFORM=PLATFORM_DESKTOP GRAPHICS=GRAPHICS_API_OPENGL_43 ); then
+    if ! ( make -C "$raylib_dir/src" PLATFORM=PLATFORM_DESKTOP GRAPHICS=GRAPHICS_API_OPENGL_43 CUSTOM_CFLAGS="-DSUPPORT_FILEFORMAT_JPG=1" ); then
       ok_raylib=
     fi
   fi

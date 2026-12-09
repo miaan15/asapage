@@ -177,10 +177,13 @@ int main(void) {
 
     handle_load_models();
 
+    TextureKey  wood_texture_key  = texture_create(file_asset_path(string("wood.jpg")), NULL);
+    MaterialKey wood_material_key = material_create(SHADER_DEFAULT_KEY, wood_texture_key, NULL);
+
     // Boat placed in front of the player
     ObjectDesc boat_desc = {
         .mesh_key     = mesh_keys[MESH_DEF_BOAT],
-        .material_key = MATERIAL_DEFAULT_KEY,
+        .material_key = wood_material_key,
         .pos          = { 0.0f, 0.0f, -2.0f },
         .rot          = QuaternionIdentity(),
         .scale        = { 1.0f, 1.0f, 1.0f },
@@ -190,7 +193,7 @@ int main(void) {
     // Fishing rod held in right hand
     ObjectDesc rod_desc = {
         .mesh_key     = mesh_keys[MESH_DEF_FISHING_ROD],
-        .material_key = MATERIAL_DEFAULT_KEY,
+        .material_key = wood_material_key,
         .pos          = player_pos,
         .rot          = QuaternionIdentity(),
         .scale        = { 1.0f, 1.0f, 1.0f },
