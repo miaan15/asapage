@@ -3,6 +3,7 @@
 
 #include "asset.h"
 #include "object.h"
+#include <rlgl.h>
 
 #define MAX_LIGHT_NUM 3
 

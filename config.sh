@@ -49,6 +49,7 @@ config() {
   if [ ! -e ".clangd" ]; then
     echo "Generating .clangd..."
 
+    abs_dir="$(pwd -W 2>/dev/null || pwd)"
     abs_raylib_dir="$(cd "$raylib_dir" && pwd -W 2>/dev/null || pwd)"
 
     cat > .clangd <<EOF
@@ -59,7 +60,7 @@ CompileFlags:
     - -I
     - $abs_raylib_dir/src
     - -I
-    - src
+    - $abs_dir/src
 EOF
   fi
   echo "Ok .clangd"

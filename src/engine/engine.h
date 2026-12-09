@@ -23,6 +23,8 @@ GLOBAL EngineConfigs engine_configs = {
 #define FILE_ARENA_SIZE_DEFAULT     MB(16)
 
 typedef struct {
+    ENGINE_MODE engine_mode;
+
     usize       core_omni_arena_size;
     i32         core_max_str_len;
     i32         core_str_cap;
@@ -39,6 +41,7 @@ typedef struct {
 } EngineDesc;
 
 #define ENGINE_DESC_DEFAULT ((EngineDesc){ \
+    .engine_mode          = ENGINE_MODE_PLAY,        \
     .core_omni_arena_size = OMNI_ARENA_SIZE_DEFAULT, \
     .core_max_str_len     = 1024,                    \
     .core_str_cap         = 1024,                    \
@@ -53,6 +56,8 @@ typedef struct {
 })
 
 INTERNAL void engine_init(EngineDesc* desc) {
+    engine_mode = desc->engine_mode;
+
     RuntimeDesc runtime_desc = {
         .omni_arena_size = desc->core_omni_arena_size,
         .max_str_len     = desc->core_max_str_len,
@@ -65,6 +70,7 @@ INTERNAL void engine_init(EngineDesc* desc) {
     const char* window_name = (desc->window_name != NULL) ? desc->window_name : "";
     SetConfigFlags(FLAG_WINDOW_UNDECORATED);
     InitWindow(desc->window_width, desc->window_height, window_name);
+    SetExitKey(KEY_NULL);
 
     // arenas carved from omni_arena
     arena_init_over(&tick_arena_buf[0],  arena_alloc(&omni_arena, desc->tick_arena_size),  desc->tick_arena_size);
@@ -99,7 +105,6 @@ INTERNAL void engine_init(EngineDesc* desc) {
 }
 
 INTERNAL void engine_destroy(void) {
-    CloseWindow();
     arena_destroy(&omni_arena);
 }
 
@@ -124,7 +129,7 @@ INTERNAL bool engine_on_frame(void) {
         screen_height = GetScreenHeight();
     }
 
-    bool should_close = WindowShouldClose() || input_is_key_down(KEY_ESCAPE);
+    bool should_close = WindowShouldClose();
     return !should_close;
 }
 

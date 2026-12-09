@@ -4,6 +4,8 @@
 #include "engine/internal.h"
 #include "engine/file.h"
 #include "engine/input.h"
+#include "engine/editor.h"
+#include "engine/camera.h"
 #include "engine/graphics/asset.h"
 #include "engine/graphics/object.h"
 #include "engine/graphics/graphics.h"

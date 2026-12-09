@@ -35,4 +35,12 @@ GLOBAL f32      interpolate_alpha;
 GLOBAL i32      screen_width;
 GLOBAL i32      screen_height;
 
+//
+typedef enum {
+    ENGINE_MODE_PLAY,
+    ENGINE_MODE_EDITOR,
+} ENGINE_MODE;
+
+GLOBAL ENGINE_MODE engine_mode;
+
 #endif
