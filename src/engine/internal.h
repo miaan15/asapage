@@ -1,7 +1,7 @@
 #ifndef ENGINE_INTERNAL_H
 #define ENGINE_INTERNAL_H
 
-#include "core.h"
+#include "../core.h"
 
 #include <raylib.h>
 #define RAYMATH_STATIC_INLINE

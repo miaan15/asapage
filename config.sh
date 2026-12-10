@@ -61,6 +61,13 @@ CompileFlags:
     - $abs_raylib_dir/src
     - -I
     - $abs_dir/src
+    - -D
+    - WIN32_LEAN_AND_MEAN
+    - -D
+    - NOGDI
+    - -D
+    - NOUSER
+    - '-D_PROJECT_DIR="$abs_dir"'
 EOF
   fi
   echo "Ok .clangd"

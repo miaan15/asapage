@@ -5,8 +5,8 @@
     #define NOUSER
 #endif
 
-#include "core.h"
-#include "engine.h"
+#include "src/core.h"
+#include "src/engine.h"
 
 #include <math.h>
 

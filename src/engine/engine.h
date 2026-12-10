@@ -5,7 +5,7 @@
 #include "file.h"
 #include "input.h"
 #include "graphics/graphics.h"
-#include "ui/ui.h"
+#include "editor/ui.h"
 
 typedef struct {
     i32 tps;

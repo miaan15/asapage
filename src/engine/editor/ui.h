@@ -1,5 +1,5 @@
-#ifndef ENGINE_UI_UI_H
-#define ENGINE_UI_UI_H
+#ifndef ENGINE_EDITOR_UI_H
+#define ENGINE_EDITOR_UI_H
 
 #include "../input.h"
 #include "../graphics/graphics.h"
@@ -17,6 +17,7 @@ typedef struct {
     f32 gizmo_arrow_head_px;
     f32 gizmo_arrow_width;
     f32 gizmo_ring_width;
+    f32 gizmo_scale_cap_px;
 
     f32 select_dragbox_threshold;
     f32 select_circle_radius;
@@ -32,6 +33,7 @@ typedef struct {
     .gizmo_arrow_head_px      = 18.0f,              \
     .gizmo_arrow_width        = 15.0f,              \
     .gizmo_ring_width         = 9.0f,               \
+    .gizmo_scale_cap_px       = 14.0f,              \
     .select_dragbox_threshold = 6.0f,               \
     .select_circle_radius     = 12.0f,              \
 })
@@ -43,9 +45,9 @@ typedef enum {
 } UI_SELECT_MODE;
 
 typedef enum {
-    UI_GIZMO_MODE_NONE = 0,
-    UI_GIZMO_MODE_TRANSLATE,
+    UI_GIZMO_MODE_TRANSLATE = 0,
     UI_GIZMO_MODE_ROTATE,
+    UI_GIZMO_MODE_SCALE,
 } UI_GIZMO_MODE;
 
 typedef enum {
@@ -72,6 +74,7 @@ typedef struct {
     f32             gizmo_arrow_head_px;
     f32             gizmo_arrow_width;
     f32             gizmo_ring_width;
+    f32             gizmo_scale_cap_px;
 
     f32             select_dragbox_threshold;
     f32             select_circle_radius;
@@ -83,6 +86,7 @@ typedef struct {
 
     UI_GIZMO_MODE   gizmo_mode;
     UI_GIZMO_AXIS   gizmo_axis;
+    ObjectKey       gizmo_hover_key;
     bool            gizmo_is_dragging;
     Vector3         gizmo_pivot;
     Vector3         gizmo_axis_dir;
@@ -134,11 +138,13 @@ INTERNAL void ui_sys_init(UISysDesc* desc) {
     ui_sys.gizmo_arrow_head_px      = desc->gizmo_arrow_head_px;
     ui_sys.gizmo_arrow_width        = desc->gizmo_arrow_width;
     ui_sys.gizmo_ring_width         = desc->gizmo_ring_width;
+    ui_sys.gizmo_scale_cap_px       = desc->gizmo_scale_cap_px;
 
     ui_sys.select_dragbox_threshold = desc->select_dragbox_threshold;
     ui_sys.select_circle_radius     = desc->select_circle_radius;
 
     ui_sys.select_mode = UI_SELECT_MODE_RESET;
+    ui_sys.gizmo_mode  = UI_GIZMO_MODE_TRANSLATE;
 }
 
 INTERNAL Vector3 _ui_gizmo_axis_dir(UI_GIZMO_AXIS axis) {
@@ -205,30 +211,28 @@ INTERNAL bool _ui_ray_plane_point(Vector2 screen_pos, Vector3 plane_point, Vecto
 }
 
 INLINE Vector3 _ui_gizmo_plane_normal(UI_GIZMO_MODE mode, Vector3 axis_dir) {
-    if (mode == UI_GIZMO_MODE_TRANSLATE) {
-        return Vector3Normalize(Vector3Subtract(graphics_sys.camera.target, graphics_sys.camera.position));
+    if (mode == UI_GIZMO_MODE_ROTATE) {
+        return axis_dir;
     }
-    return axis_dir;
+    return Vector3Normalize(Vector3Subtract(graphics_sys.camera.target, graphics_sys.camera.position));
 }
 
 INLINE f32 _ui_gizmo_drag_value(UI_GIZMO_MODE mode, Vector3 pivot, Vector3 axis_dir, Vector3 hit) {
     Vector3 to_hit = Vector3Subtract(hit, pivot);
-    if (mode == UI_GIZMO_MODE_TRANSLATE) {
-        return Vector3DotProduct(to_hit, axis_dir);
+    if (mode == UI_GIZMO_MODE_ROTATE) {
+        Vector3 u, v;
+        _ui_gizmo_axis_basis(axis_dir, &u, &v);
+        return atan2f(Vector3DotProduct(to_hit, v), Vector3DotProduct(to_hit, u));
     }
-
-    Vector3 u, v;
-    _ui_gizmo_axis_basis(axis_dir, &u, &v);
-    return atan2f(Vector3DotProduct(to_hit, v), Vector3DotProduct(to_hit, u));
+    return Vector3DotProduct(to_hit, axis_dir);
 }
 
-INTERNAL UI_GIZMO_MODE _ui_gizmo_pick(UI_GIZMO_AXIS* out_axis, ObjectKey* out_key) {
+INTERNAL bool _ui_gizmo_pick(UI_GIZMO_AXIS* out_axis, ObjectKey* out_key) {
     assert(out_axis != NULL);
     assert(out_key != NULL);
 
     Vector2 mouse_pos = input_mouse_pos();
     f32 best_dist = ui_sys.gizmo_pick_dist;
-    UI_GIZMO_MODE best_mode = UI_GIZMO_MODE_NONE;
     UI_GIZMO_AXIS best_axis = UI_GIZMO_AXIS_NONE;
     ObjectKey best_key = OBJECT_STUB_KEY;
 
@@ -240,61 +244,61 @@ INTERNAL UI_GIZMO_MODE _ui_gizmo_pick(UI_GIZMO_AXIS* out_axis, ObjectKey* out_ke
             UI_GIZMO_AXIS axis = (UI_GIZMO_AXIS)axis_idx;
             Vector3 dir = _ui_gizmo_axis_dir(axis);
 
-            Vector2 begin = GetWorldToScreen(pivot, graphics_sys.camera);
-            Vector2 end   = GetWorldToScreen(Vector3Add(pivot, Vector3Scale(dir, ui_sys.gizmo_arrow_len)), graphics_sys.camera);
-            f32 dist = _ui_dist_point_segment(mouse_pos, begin, end);
-            if (dist < best_dist) {
-                best_dist = dist;
-                best_mode = UI_GIZMO_MODE_TRANSLATE;
-                best_axis = axis;
-                best_key  = key;
-            }
+            if (ui_sys.gizmo_mode == UI_GIZMO_MODE_ROTATE) {
+                Vector3 u, v;
+                _ui_gizmo_axis_basis(dir, &u, &v);
+                f32 ring_radius = _ui_gizmo_ring_radius(axis);
+                Vector2 prev = GetWorldToScreen(
+                    Vector3Add(pivot, Vector3Scale(u, ring_radius)), graphics_sys.camera);
+                for (i32 seg = 1; seg <= ui_sys.gizmo_ring_seg_num; seg++) {
+                    f32 angle = (f32)seg / (f32)ui_sys.gizmo_ring_seg_num * 2.0f * PI;
+                    Vector3 ring_point = Vector3Add(pivot,
+                        Vector3Add(Vector3Scale(u, cosf(angle) * ring_radius),
+                                   Vector3Scale(v, sinf(angle) * ring_radius)));
+                    Vector2 cur = GetWorldToScreen(ring_point, graphics_sys.camera);
 
-            Vector3 u, v;
-            _ui_gizmo_axis_basis(dir, &u, &v);
-            f32 ring_radius = _ui_gizmo_ring_radius(axis);
-            Vector2 prev = GetWorldToScreen(
-                Vector3Add(pivot, Vector3Scale(u, ring_radius)), graphics_sys.camera);
-            for (i32 seg = 1; seg <= ui_sys.gizmo_ring_seg_num; seg++) {
-                f32 angle = (f32)seg / (f32)ui_sys.gizmo_ring_seg_num * 2.0f * PI;
-                Vector3 ring_point = Vector3Add(pivot,
-                    Vector3Add(Vector3Scale(u, cosf(angle) * ring_radius),
-                               Vector3Scale(v, sinf(angle) * ring_radius)));
-                Vector2 cur = GetWorldToScreen(ring_point, graphics_sys.camera);
-
-                dist = _ui_dist_point_segment(mouse_pos, prev, cur);
+                    f32 dist = _ui_dist_point_segment(mouse_pos, prev, cur);
+                    if (dist < best_dist) {
+                        best_dist = dist;
+                        best_axis = axis;
+                        best_key  = key;
+                    }
+                    prev = cur;
+                }
+            } else {
+                Vector2 begin = GetWorldToScreen(pivot, graphics_sys.camera);
+                Vector2 end   = GetWorldToScreen(Vector3Add(pivot, Vector3Scale(dir, ui_sys.gizmo_arrow_len)), graphics_sys.camera);
+                f32 dist = _ui_dist_point_segment(mouse_pos, begin, end);
                 if (dist < best_dist) {
                     best_dist = dist;
-                    best_mode = UI_GIZMO_MODE_ROTATE;
                     best_axis = axis;
                     best_key  = key;
                 }
-                prev = cur;
             }
         }
     }
 
-    if (best_mode == UI_GIZMO_MODE_NONE) { return UI_GIZMO_MODE_NONE; }
+    if (best_axis == UI_GIZMO_AXIS_NONE) { return false; }
 
     *out_axis = best_axis;
     *out_key  = best_key;
-    return best_mode;
+    return true;
 }
 
-INTERNAL bool _ui_gizmo_drag_begin(ObjectKey key, UI_GIZMO_MODE mode, UI_GIZMO_AXIS axis) {
+INTERNAL bool _ui_gizmo_drag_begin(ObjectKey key, UI_GIZMO_AXIS axis) {
     Vector3 pivot    = object_get(key)->frame_pos;
     Vector3 axis_dir = _ui_gizmo_axis_dir(axis);
-    Vector3 normal   = _ui_gizmo_plane_normal(mode, axis_dir);
+    Vector3 normal   = _ui_gizmo_plane_normal(ui_sys.gizmo_mode, axis_dir);
 
     Vector3 hit = { 0.0f, 0.0f, 0.0f };
     if (!_ui_ray_plane_point(input_mouse_pos(), pivot, normal, &hit)) { return false; }
 
-    ui_sys.gizmo_mode        = mode;
     ui_sys.gizmo_axis        = axis;
+    ui_sys.gizmo_hover_key   = key;
     ui_sys.gizmo_is_dragging = true;
     ui_sys.gizmo_pivot       = pivot;
     ui_sys.gizmo_axis_dir    = axis_dir;
-    ui_sys.gizmo_last_value  = _ui_gizmo_drag_value(mode, pivot, axis_dir, hit);
+    ui_sys.gizmo_last_value  = _ui_gizmo_drag_value(ui_sys.gizmo_mode, pivot, axis_dir, hit);
     return true;
 }
 
@@ -325,7 +329,7 @@ INTERNAL void _ui_gizmo_drag_update(void) {
             obj->last_tick_pos = Vector3Add(obj->last_tick_pos, move);
             obj->frame_pos     = Vector3Add(obj->frame_pos, move);
         }
-    } else {
+    } else if (ui_sys.gizmo_mode == UI_GIZMO_MODE_ROTATE) {
         Quaternion rot_delta = QuaternionFromAxisAngle(ui_sys.gizmo_axis_dir, delta);
         for (i32 i = 0; i < ui_sys.selected_object_key_list.len; i++) {
             Object* obj = object_get(ui_sys.selected_object_key_list.buf[i]);
@@ -333,43 +337,60 @@ INTERNAL void _ui_gizmo_drag_update(void) {
             obj->last_tick_rot = QuaternionNormalize(QuaternionMultiply(rot_delta, obj->last_tick_rot));
             obj->frame_rot     = QuaternionNormalize(QuaternionMultiply(rot_delta, obj->frame_rot));
         }
+    } else {
+        Vector3 scale_delta = Vector3Scale(ui_sys.gizmo_axis_dir, delta);
+        for (i32 i = 0; i < ui_sys.selected_object_key_list.len; i++) {
+            Object* obj = object_get(ui_sys.selected_object_key_list.buf[i]);
+            obj->scale.x = fmaxf(0.01f, obj->scale.x + scale_delta.x);
+            obj->scale.y = fmaxf(0.01f, obj->scale.y + scale_delta.y);
+            obj->scale.z = fmaxf(0.01f, obj->scale.z + scale_delta.z);
+        }
     }
 }
 
-INTERNAL void _ui_draw_gizmo(Object* obj) {
-    assert(obj != NULL);
-
+INTERNAL void _ui_draw_gizmo(ObjectKey key) {
+    Object* obj = object_get(key);
     Vector3 pivot = obj->frame_pos;
     f32 world_per_px = _ui_gizmo_world_per_px(pivot);
 
     for (i32 axis_idx = UI_GIZMO_AXIS_X; axis_idx <= UI_GIZMO_AXIS_Z; axis_idx++) {
         UI_GIZMO_AXIS axis = (UI_GIZMO_AXIS)axis_idx;
         Vector3 dir = _ui_gizmo_axis_dir(axis);
-        Color color = (ui_sys.gizmo_is_dragging && ui_sys.gizmo_axis == axis) ? YELLOW : _ui_gizmo_axis_color(axis);
+        bool is_active = (ui_sys.gizmo_axis == axis && ui_sys.gizmo_hover_key.raw == key.raw);
+        Color color = is_active ? YELLOW : _ui_gizmo_axis_color(axis);
 
-        f32 shaft_radius = ui_sys.gizmo_arrow_width * 0.5f * world_per_px;
-        f32 head_len     = fminf(ui_sys.gizmo_arrow_head_px * world_per_px, ui_sys.gizmo_arrow_len * 0.8f);
-        f32 head_radius  = ui_sys.gizmo_arrow_head_px * 0.45f * world_per_px;
+        if (ui_sys.gizmo_mode == UI_GIZMO_MODE_TRANSLATE) {
+            f32 shaft_radius = ui_sys.gizmo_arrow_width * 0.5f * world_per_px;
+            f32 head_len     = fminf(ui_sys.gizmo_arrow_head_px * world_per_px, ui_sys.gizmo_arrow_len * 0.8f);
+            f32 head_radius  = ui_sys.gizmo_arrow_head_px * 0.45f * world_per_px;
 
-        Vector3 tip  = Vector3Add(pivot, Vector3Scale(dir, ui_sys.gizmo_arrow_len));
-        Vector3 base = Vector3Subtract(tip, Vector3Scale(dir, head_len));
+            Vector3 tip  = Vector3Add(pivot, Vector3Scale(dir, ui_sys.gizmo_arrow_len));
+            Vector3 base = Vector3Subtract(tip, Vector3Scale(dir, head_len));
 
-        DrawCylinderEx(pivot, base, shaft_radius, shaft_radius, 8, color);
-        DrawCylinderEx(base, tip, head_radius, 0.0f, 12, color);
+            DrawCylinderEx(pivot, base, shaft_radius, shaft_radius, 8, color);
+            DrawCylinderEx(base, tip, head_radius, 0.0f, 12, color);
+        } else if (ui_sys.gizmo_mode == UI_GIZMO_MODE_ROTATE) {
+            Vector3 u, v;
+            _ui_gizmo_axis_basis(dir, &u, &v);
+            f32 ring_radius = _ui_gizmo_ring_radius(axis);
+            f32 tube_radius = ui_sys.gizmo_ring_width * 0.5f * world_per_px;
 
-        Vector3 u, v;
-        _ui_gizmo_axis_basis(dir, &u, &v);
-        f32 ring_radius = _ui_gizmo_ring_radius(axis);
-        f32 tube_radius = ui_sys.gizmo_ring_width * 0.5f * world_per_px;
+            Vector3 prev = Vector3Add(pivot, Vector3Scale(u, ring_radius));
+            for (i32 seg = 1; seg <= ui_sys.gizmo_ring_seg_num; seg++) {
+                f32 angle = (f32)seg / (f32)ui_sys.gizmo_ring_seg_num * 2.0f * PI;
+                Vector3 cur = Vector3Add(pivot,
+                    Vector3Add(Vector3Scale(u, cosf(angle) * ring_radius),
+                               Vector3Scale(v, sinf(angle) * ring_radius)));
+                DrawCylinderEx(prev, cur, tube_radius, tube_radius, 6, color);
+                prev = cur;
+            }
+        } else {
+            f32 shaft_radius = ui_sys.gizmo_arrow_width * 0.5f * world_per_px;
+            f32 cap_size     = ui_sys.gizmo_scale_cap_px * world_per_px;
+            Vector3 tip      = Vector3Add(pivot, Vector3Scale(dir, ui_sys.gizmo_arrow_len));
 
-        Vector3 prev = Vector3Add(pivot, Vector3Scale(u, ring_radius));
-        for (i32 seg = 1; seg <= ui_sys.gizmo_ring_seg_num; seg++) {
-            f32 angle = (f32)seg / (f32)ui_sys.gizmo_ring_seg_num * 2.0f * PI;
-            Vector3 cur = Vector3Add(pivot,
-                Vector3Add(Vector3Scale(u, cosf(angle) * ring_radius),
-                           Vector3Scale(v, sinf(angle) * ring_radius)));
-            DrawCylinderEx(prev, cur, tube_radius, tube_radius, 6, color);
-            prev = cur;
+            DrawCylinderEx(pivot, tip, shaft_radius, shaft_radius, 8, color);
+            DrawCube(tip, cap_size, cap_size, cap_size, color);
         }
     }
 }
@@ -444,6 +465,8 @@ INTERNAL void ui_update_frame(void) {
         ui_sys.is_selecting      = false;
         ui_sys.is_dragbox        = false;
         ui_sys.gizmo_is_dragging = false;
+        ui_sys.gizmo_axis        = UI_GIZMO_AXIS_NONE;
+        ui_sys.gizmo_hover_key   = OBJECT_STUB_KEY;
         return;
     }
 
@@ -456,14 +479,25 @@ INTERNAL void ui_update_frame(void) {
         return;
     }
 
+    if (input_is_key_down(KEY_ONE))   { ui_sys.gizmo_mode = UI_GIZMO_MODE_TRANSLATE; }
+    if (input_is_key_down(KEY_TWO))   { ui_sys.gizmo_mode = UI_GIZMO_MODE_ROTATE; }
+    if (input_is_key_down(KEY_THREE)) { ui_sys.gizmo_mode = UI_GIZMO_MODE_SCALE; }
+
+    UI_GIZMO_AXIS hover_axis = UI_GIZMO_AXIS_NONE;
+    ObjectKey     hover_key  = OBJECT_STUB_KEY;
+    if (_ui_gizmo_pick(&hover_axis, &hover_key)) {
+        ui_sys.gizmo_axis      = hover_axis;
+        ui_sys.gizmo_hover_key = hover_key;
+    } else {
+        ui_sys.gizmo_axis      = UI_GIZMO_AXIS_NONE;
+        ui_sys.gizmo_hover_key = OBJECT_STUB_KEY;
+    }
+
     Vector2 mouse_pos = input_mouse_pos();
 
     if (input_is_mouse_down(MOUSE_BUTTON_LEFT)) {
-        UI_GIZMO_AXIS gizmo_axis = UI_GIZMO_AXIS_NONE;
-        ObjectKey     gizmo_key  = OBJECT_STUB_KEY;
-        UI_GIZMO_MODE gizmo_mode = _ui_gizmo_pick(&gizmo_axis, &gizmo_key);
-        if (gizmo_mode != UI_GIZMO_MODE_NONE &&
-            _ui_gizmo_drag_begin(gizmo_key, gizmo_mode, gizmo_axis)) {
+        if (ui_sys.gizmo_axis != UI_GIZMO_AXIS_NONE &&
+            _ui_gizmo_drag_begin(ui_sys.gizmo_hover_key, ui_sys.gizmo_axis)) {
             return;
         }
 
@@ -558,8 +592,7 @@ INTERNAL void ui_draw(void) {
         BeginMode3D(graphics_sys.camera); {
             glClear(GL_DEPTH_BUFFER_BIT);
             for (i32 i = 0; i < ui_sys.selected_object_key_list.len; i++) {
-                Object* obj = object_get(ui_sys.selected_object_key_list.buf[i]);
-                _ui_draw_gizmo(obj);
+                _ui_draw_gizmo(ui_sys.selected_object_key_list.buf[i]);
             }
         } EndMode3D();
     }

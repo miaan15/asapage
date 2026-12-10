@@ -1,8 +1,8 @@
 #ifndef ENGINE_EDITOR_H
 #define ENGINE_EDITOR_H
 
-#include "input.h"
-#include "camera.h"
+#include "../input.h"
+#include "../camera.h"
 
 #define EDITOR_CAMERA_MOVE_SPEED   10.0f
 #define EDITOR_CAMERA_SENSITIVITY  0.005f
@@ -29,8 +29,8 @@ INTERNAL void editor_toggle_mode(void) {
     assert(editor_sys.play_rig != NULL);
 
     if (engine_mode == ENGINE_MODE_PLAY) {
-        engine_mode         = ENGINE_MODE_EDITOR;
-        editor_sys.free_rig = *editor_sys.play_rig;
+        engine_mode = ENGINE_MODE_EDITOR;
+        camera_rig_apply(&editor_sys.free_rig, editor_sys.camera);
         EnableCursor();
     } else {
         engine_mode = ENGINE_MODE_PLAY;
