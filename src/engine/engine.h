@@ -4,6 +4,7 @@
 #include "internal.h"
 #include "file.h"
 #include "input.h"
+#include "lighting.h"
 #include "graphics/graphics.h"
 #include "editor/ui.h"
 
@@ -96,6 +97,8 @@ INTERNAL void engine_init(EngineDesc* desc) {
     // sys
     file_sys_init();
     input_sys_init();
+
+    light_rig = LIGHT_RIG_DEFAULT;
 
     GraphicsSysDesc gfx_desc = GRAPHICS_SYS_DESC_DEFAULT;
     graphics_sys_init(&gfx_desc);

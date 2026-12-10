@@ -3,15 +3,8 @@
 
 #include "asset.h"
 #include "object.h"
+#include "../lighting.h"
 #include <rlgl.h>
-
-#define MAX_LIGHT_NUM 3
-
-typedef struct {
-    i32     enabled;
-    Vector3 dir;
-    Vector4 color;
-} Light;
 
 typedef struct {
     i32      texture_cap;
@@ -53,6 +46,8 @@ INLINE void graphics_update_frame(void) { object_update_frame(); }
 INLINE void graphics_update_tick(void)  { object_update_tick(); }
 
 INTERNAL void graphics_draw(void) {
+    light_rig_apply(&light_rig, &graphics_sys.light_list[0]);
+
     BeginMode3D(graphics_sys.camera); {
         i32 _pool_idx = 0;
         Object* iter_object;
@@ -62,6 +57,7 @@ INTERNAL void graphics_draw(void) {
             Shader   shader   = material.shader;
 
             shader.locs[SHADER_LOC_VECTOR_VIEW] = GetShaderLocation(shader, "viewPos");
+            SetShaderValue(shader, shader.locs[SHADER_LOC_VECTOR_VIEW], &graphics_sys.camera.position, SHADER_UNIFORM_VEC3);
 
             int ambient_loc = GetShaderLocation(shader, "ambient");
             SetShaderValue(shader, ambient_loc, &graphics_sys.ambient, SHADER_UNIFORM_VEC4);
