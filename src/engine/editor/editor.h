@@ -3,6 +3,7 @@
 
 #include "../input.h"
 #include "../camera.h"
+#include "replay_timeline.h"
 
 #define EDITOR_CAMERA_MOVE_SPEED   10.0f
 #define EDITOR_CAMERA_SENSITIVITY  0.005f
@@ -64,6 +65,14 @@ INTERNAL void editor_update_frame(void) {
     }
 
     camera_rig_apply(rig, editor_sys.camera);
+
+    editor_replay_timeline_update();
+}
+
+INTERNAL void editor_draw(void) {
+    if (engine_mode != ENGINE_MODE_EDITOR) { return; }
+
+    editor_replay_timeline_draw();
 }
 
 #endif

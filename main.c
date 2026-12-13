@@ -67,7 +67,6 @@ INTERNAL void update_player(void) {
         player_cam.pos = Vector3Add(player_cam.pos, Vector3Scale(move_dir, PLAYER_MOVE_SPEED * time_delta));
     }
 
-    // Update fishing rod transform to stay in right hand
     Vector3 look_forward = camera_rig_forward(&player_cam);
     Vector3 look_right   = camera_rig_right(&player_cam);
     Vector3 look_up      = Vector3CrossProduct(look_right, look_forward);
@@ -96,7 +95,6 @@ int main(void) {
     TextureKey  wood_texture_key  = texture_create(file_asset_path(string("wood.jpg")), NULL);
     MaterialKey wood_material_key = material_create(SHADER_DEFAULT_KEY, wood_texture_key, NULL);
 
-    // Boat placed in front of the player
     ObjectDesc boat_desc = {
         .mesh_key     = mesh_keys[MESH_DEF_BOAT],
         .material_key = wood_material_key,
@@ -106,7 +104,6 @@ int main(void) {
     };
     boat_object_key = object_create(&boat_desc, NULL);
 
-    // Fishing rod held in right hand
     ObjectDesc rod_desc = {
         .mesh_key     = mesh_keys[MESH_DEF_FISHING_ROD],
         .material_key = wood_material_key,
@@ -115,6 +112,12 @@ int main(void) {
         .scale        = { 1.0f, 1.0f, 1.0f },
     };
     rod_object_key = object_create(&rod_desc, NULL);
+
+    replay_register(&player_cam, sizeof(player_cam));
+    {
+        Object* rod_object = object_get(rod_object_key);
+        replay_register(&rod_object->pos, sizeof(Vector3) + sizeof(Quaternion));
+    }
 
     camera             = &graphics_sys.camera;
     camera->up         = (Vector3){ 0.0f, 1.0f, 0.0f };
@@ -137,19 +140,26 @@ int main(void) {
         while (engine_on_tick()) {
             if (engine_mode == ENGINE_MODE_PLAY) {
                 update_player();
+                replay_watch();
             }
         }
 
         if (engine_mode == ENGINE_MODE_PLAY) {
             handle_fps_camera();
         } else {
+            if (input_is_key_down(KEY_LEFT))  { replay_step_back(); }
+            if (input_is_key_down(KEY_RIGHT)) { replay_step_forward(); }
+
             editor_update_frame();
         }
 
-        engine_draw_begin();
-        engine_draw_game();
-        engine_draw_ui();
-        engine_draw_end();
+        engine_draw_begin(); {
+
+            engine_draw_game();
+
+            editor_draw();
+
+        } engine_draw_end();
     }
 
     engine_destroy();

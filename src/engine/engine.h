@@ -4,9 +4,9 @@
 #include "internal.h"
 #include "file.h"
 #include "input.h"
+#include "replay.h"
 #include "lighting.h"
 #include "graphics/graphics.h"
-#include "editor/ui.h"
 
 typedef struct {
     i32 tps;
@@ -39,6 +39,10 @@ typedef struct {
     usize       tick_arena_size;
     usize       frame_arena_size;
     usize       file_arena_size;
+
+    i32         replay_region_cap;
+    i32         replay_frame_cap;
+    i32         replay_patch_cap;
 } EngineDesc;
 
 #define ENGINE_DESC_DEFAULT ((EngineDesc){ \
@@ -54,6 +58,9 @@ typedef struct {
     .tick_arena_size      = TICK_ARENA_SIZE_DEFAULT, \
     .frame_arena_size     = FRAME_ARENA_SIZE_DEFAULT,\
     .file_arena_size      = FILE_ARENA_SIZE_DEFAULT, \
+    .replay_region_cap    = REPLAY_REGION_CAP_DEFAULT,\
+    .replay_frame_cap     = REPLAY_FRAME_CAP_DEFAULT, \
+    .replay_patch_cap     = REPLAY_PATCH_CAP_DEFAULT, \
 })
 
 INTERNAL void engine_init(EngineDesc* desc) {
@@ -73,7 +80,7 @@ INTERNAL void engine_init(EngineDesc* desc) {
     InitWindow(desc->window_width, desc->window_height, window_name);
     SetExitKey(KEY_NULL);
 
-    // arenas carved from omni_arena
+    // arena
     arena_init_over(&tick_arena_buf[0],  arena_alloc(&omni_arena, desc->tick_arena_size),  desc->tick_arena_size);
     arena_init_over(&tick_arena_buf[1],  arena_alloc(&omni_arena, desc->tick_arena_size),  desc->tick_arena_size);
     tick_arena_cur_idx = 0;
@@ -98,13 +105,16 @@ INTERNAL void engine_init(EngineDesc* desc) {
     file_sys_init();
     input_sys_init();
 
+    ReplayDesc replay_desc = REPLAY_DESC_DEFAULT;
+    replay_desc.region_cap = desc->replay_region_cap;
+    replay_desc.frame_cap  = desc->replay_frame_cap;
+    replay_desc.patch_cap  = desc->replay_patch_cap;
+    replay_sys_init(&replay_desc);
+
     light_rig = LIGHT_RIG_DEFAULT;
 
     GraphicsSysDesc gfx_desc = GRAPHICS_SYS_DESC_DEFAULT;
     graphics_sys_init(&gfx_desc);
-
-    UISysDesc ui_desc = UI_SYS_DESC_DEFAULT;
-    ui_sys_init(&ui_desc);
 }
 
 INTERNAL void engine_destroy(void) {
@@ -157,7 +167,6 @@ INTERNAL void engine_update_frame_late(void) {
     interpolate_alpha = tick_accumulated_time / time_delta;
 
     graphics_update_frame();
-    ui_update_frame();
 }
 
 INTERNAL void engine_draw_begin(void) {
@@ -168,7 +177,6 @@ INTERNAL void engine_draw_begin(void) {
 }
 
 INLINE void engine_draw_game(void) { graphics_draw(); }
-INLINE void engine_draw_ui(void)   { ui_draw(); }
 
 INTERNAL void engine_draw_end(void) {
     DrawFPS(10, 10);

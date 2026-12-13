@@ -75,7 +75,7 @@ INTERNAL void object_pool_init(ObjectPool* pool, Arena* arena, i32 cap) {
     mem_zero(pool->data_buf,     sizeof(Object) * cap);
     mem_zero(pool->validate_buf, sizeof(i8) * cap);
 
-    // index 0 is reserved for stub
+    // stub
     pool->flag_buf[0] = -1;
     for (i32 i = 1; i < cap - 1; i++) {
         pool->flag_buf[i] = i + 1;
