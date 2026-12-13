@@ -8,7 +8,7 @@
 #define REPLAY_TIMELINE_HEIGHT      24
 #define REPLAY_TIMELINE_BOTTOM      36
 
-INTERNAL Rectangle editor_replay_timeline_rect(void) {
+INTERNAL Rectangle editor_replay_timeline_rect() {
     return (Rectangle){
         .x      = (f32)REPLAY_TIMELINE_MARGIN,
         .y      = (f32)(screen_height - REPLAY_TIMELINE_BOTTOM - REPLAY_TIMELINE_HEIGHT),
@@ -17,7 +17,7 @@ INTERNAL Rectangle editor_replay_timeline_rect(void) {
     };
 }
 
-INTERNAL void editor_replay_timeline_update(void) {
+INTERNAL void editor_replay_timeline_update() {
     if (replay_frame_num() <= 0) { return; }
 
     Rectangle rect  = editor_replay_timeline_rect();
@@ -40,7 +40,7 @@ INTERNAL void editor_replay_timeline_update(void) {
     replay_jump(offset);
 }
 
-INTERNAL void editor_replay_timeline_draw(void) {
+INTERNAL void editor_replay_timeline_draw() {
     Rectangle rect = editor_replay_timeline_rect();
 
     DrawRectangleRec(rect, Fade(GRAY, 0.35f));

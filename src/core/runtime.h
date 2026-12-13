@@ -13,7 +13,6 @@ typedef struct {
     i32     str_cap;
 
     i32     max_log_msg_len;
-    i32     log_cache_cap;
 } RuntimeDesc;
 
 // omni_arena should be responsible for all the memory (beside the global/static one)

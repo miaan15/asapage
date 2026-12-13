@@ -37,7 +37,7 @@ GLOBAL ObjectKey rod_object_key;
 #define PLAYER_MOVE_SPEED   8.0f
 #define CAMERA_SENSITIVITY  0.005f
 
-INTERNAL void handle_load_models(void) {
+INTERNAL void handle_load_models() {
     for (i32 i = 1; i < MESH_DEF_COUNT; i++) {
         ModelLoadResult res = model_load(file_asset_path(string(mesh_def_paths[i])), NULL);
         if (res.mesh_num > 0) {
@@ -52,7 +52,7 @@ INTERNAL Quaternion quat_from_yaw_pitch(f32 yaw, f32 pitch) {
     return QuaternionNormalize(QuaternionMultiply(q_yaw, q_pitch));
 }
 
-INTERNAL void update_player(void) {
+INTERNAL void update_player() {
     Vector3 forward_flat = Vector3Normalize((Vector3){ sinf(player_cam.yaw), 0.0f, -cosf(player_cam.yaw) });
     Vector3 right_flat   = Vector3Normalize(Vector3CrossProduct(forward_flat, (Vector3){ 0.0f, 1.0f, 0.0f }));
 
@@ -79,12 +79,12 @@ INTERNAL void update_player(void) {
     rod_obj->rot = quat_from_yaw_pitch(-player_cam.yaw, player_cam.pitch);
 }
 
-INTERNAL void handle_fps_camera(void) {
+INTERNAL void handle_fps_camera() {
     camera_rig_rotate(&player_cam, input_mouse_delta(), CAMERA_SENSITIVITY);
     camera_rig_apply(&player_cam, camera);
 }
 
-int main(void) {
+int main() {
     EngineDesc engine_desc = ENGINE_DESC_DEFAULT;
     engine_desc.window_width  = 1600;
     engine_desc.window_height = 900;
@@ -113,10 +113,11 @@ int main(void) {
     };
     rod_object_key = object_create(&rod_desc, NULL);
 
-    replay_register(&player_cam, sizeof(player_cam));
+    replay_register("player_cam", &player_cam, sizeof(player_cam), sizeof(player_cam), 0);
     {
         Object* rod_object = object_get(rod_object_key);
-        replay_register(&rod_object->pos, sizeof(Vector3) + sizeof(Quaternion));
+        replay_register("rod_pos", &rod_object->pos, sizeof(Vector3), sizeof(Vector3), 0);
+        replay_register("rod_rot", &rod_object->rot, sizeof(Quaternion), sizeof(Quaternion), 0);
     }
 
     camera             = &graphics_sys.camera;

@@ -6,12 +6,16 @@
 #define REPLAY_REGION_CAP_DEFAULT   16
 #define REPLAY_FRAME_CAP_DEFAULT    256
 #define REPLAY_PATCH_CAP_DEFAULT    4096
+#define REPLAY_NAME_MAX_LEN         256 // 255 chars + null terminator
 #define REPLAY_CELL_SIZE            MAX_ALIGN
 #define REPLAY_REGION_NONE          (-1)
 
 typedef struct {
+    char*   name;
     void*   ptr;
     usize   size;
+    usize   element_size;
+    usize   reserve;
     u8*     shadow_buf;
     i8      alive;
 } ReplayRegion;
@@ -30,6 +34,8 @@ typedef struct {
 } ReplayFrame;
 
 typedef struct {
+    char*         name_buf;
+
     ReplayRegion* regions;
     i32           region_cap;
     i32           region_len;
@@ -67,9 +73,10 @@ INTERNAL void replay_sys_init(ReplayDesc* desc) {
     assert(desc->frame_cap > 0);
     assert(desc->patch_cap > 0);
 
-    replay_sys.regions = (ReplayRegion*)omni_arena_alloc(sizeof(ReplayRegion) * desc->region_cap);
-    replay_sys.patches = (ReplayPatch*)omni_arena_alloc(sizeof(ReplayPatch) * desc->patch_cap);
-    replay_sys.frames  = (ReplayFrame*)omni_arena_alloc(sizeof(ReplayFrame) * desc->frame_cap);
+    replay_sys.name_buf = (char*)omni_arena_alloc(REPLAY_NAME_MAX_LEN * desc->region_cap);
+    replay_sys.regions  = (ReplayRegion*)omni_arena_alloc(sizeof(ReplayRegion) * desc->region_cap);
+    replay_sys.patches  = (ReplayPatch*)omni_arena_alloc(sizeof(ReplayPatch) * desc->patch_cap);
+    replay_sys.frames   = (ReplayFrame*)omni_arena_alloc(sizeof(ReplayFrame) * desc->frame_cap);
 
     replay_sys.region_cap = desc->region_cap;
     replay_sys.region_len = 0;
@@ -84,9 +91,13 @@ INTERNAL void replay_sys_init(ReplayDesc* desc) {
     replay_sys.frame_len  = 0;
     replay_sys.cursor     = -1;
 
+    mem_zero(replay_sys.name_buf, REPLAY_NAME_MAX_LEN * desc->region_cap);
     mem_zero(replay_sys.regions, sizeof(ReplayRegion) * desc->region_cap);
     mem_zero(replay_sys.patches, sizeof(ReplayPatch) * desc->patch_cap);
     mem_zero(replay_sys.frames,  sizeof(ReplayFrame) * desc->frame_cap);
+
+    log_debug("Replay: Initialized; region_cap = [%d]; frame_cap = [%d]; patch_cap = [%d]",
+              desc->region_cap, desc->frame_cap, desc->patch_cap);
 }
 
 // helper
@@ -113,7 +124,7 @@ INTERNAL bool _replay_cell_changed(ReplayRegion* region, usize offset, usize siz
     return false;
 }
 
-INTERNAL void _replay_evict_oldest(void) {
+INTERNAL void _replay_evict_oldest() {
     if (replay_sys.frame_len <= 0) { return; }
 
     ReplayFrame* frame = _replay_frame_at(0);
@@ -126,7 +137,8 @@ INTERNAL void _replay_evict_oldest(void) {
     if (replay_sys.cursor > -1) { replay_sys.cursor--; }
 }
 
-INTERNAL void _replay_truncate_future(void) {
+INTERNAL void _replay_truncate_future() {
+    i32 truncated_num = 0;
     while (replay_sys.frame_len - 1 > replay_sys.cursor) {
         i32 idx = (replay_sys.frame_head - 1 + replay_sys.frame_cap) % replay_sys.frame_cap;
         ReplayFrame* frame = &replay_sys.frames[idx];
@@ -136,6 +148,7 @@ INTERNAL void _replay_truncate_future(void) {
         replay_sys.patch_len -= patch_num;
         replay_sys.frame_head = idx;
         replay_sys.frame_len--;
+        truncated_num++;
     }
 }
 
@@ -148,9 +161,17 @@ INTERNAL void _replay_apply_patch(ReplayPatch* patch, bool forward) {
     mem_copy(region->shadow_buf + patch->offset, src, patch->size);
 }
 
-INTERNAL i32 replay_register(void* ptr, usize size) {
+INTERNAL i32 replay_register(const char* name, void* ptr, usize size, usize element_size, usize reserve) {
+    if (name == NULL || name[0] == '\0') {
+        log_error("replay_register: Invalid name");
+        return REPLAY_REGION_NONE;
+    }
     if (ptr == NULL || size == 0) {
         log_error("replay_register: Invalid region (ptr = [%p]; size = [%z])", ptr, size);
+        return REPLAY_REGION_NONE;
+    }
+    if (element_size == 0) {
+        log_error("replay_register: element_size cannot be zero");
         return REPLAY_REGION_NONE;
     }
     if (replay_sys.region_len >= replay_sys.region_cap) {
@@ -159,6 +180,7 @@ INTERNAL i32 replay_register(void* ptr, usize size) {
     }
 
     bool overlaps_self = _replay_range_overlap(ptr, size, &replay_sys, sizeof(ReplaySys)) ||
+                         _replay_range_overlap(ptr, size, replay_sys.name_buf, REPLAY_NAME_MAX_LEN * replay_sys.region_cap) ||
                          _replay_range_overlap(ptr, size, replay_sys.regions, sizeof(ReplayRegion) * replay_sys.region_cap) ||
                          _replay_range_overlap(ptr, size, replay_sys.patches, sizeof(ReplayPatch) * replay_sys.patch_cap) ||
                          _replay_range_overlap(ptr, size, replay_sys.frames, sizeof(ReplayFrame) * replay_sys.frame_cap);
@@ -180,22 +202,35 @@ INTERNAL i32 replay_register(void* ptr, usize size) {
     i32 idx = replay_sys.region_len;
     replay_sys.region_len++;
 
+    char* region_name = replay_sys.name_buf + (usize)idx * REPLAY_NAME_MAX_LEN;
+    usize name_len = 0;
+    while (name_len < REPLAY_NAME_MAX_LEN - 1 && name[name_len] != '\0') { name_len++; }
+    if (name_len == REPLAY_NAME_MAX_LEN - 1 && name[name_len] != '\0') {
+        log_warn("replay_register: Name truncated to [%d] chars", REPLAY_NAME_MAX_LEN - 1);
+    }
+    mem_copy(region_name, name, name_len);
+    region_name[name_len] = '\0';
+
     ReplayRegion* region = &replay_sys.regions[idx];
-    region->ptr        = ptr;
-    region->size       = size;
-    region->alive      = 1;
-    region->shadow_buf = (u8*)omni_arena_alloc(size);
+    region->name         = region_name;
+    region->ptr          = ptr;
+    region->size         = size;
+    region->element_size = element_size;
+    region->reserve      = reserve;
+    region->alive        = 1;
+    region->shadow_buf   = (u8*)omni_arena_alloc(size);
     mem_copy(region->shadow_buf, ptr, size);
 
-    log_debug("Registered Replay Region [%d]: ptr = [%p]; size = [%z]", idx, ptr, size);
+    log_debug("Registered Replay Region [%d]: name = [%S]; ptr = [%p]; size = [%z]; element_size = [%z]; reserve = [%z]",
+              idx, region_name, ptr, size, element_size, reserve);
     return idx;
 }
 
-INLINE bool replay_is_at_latest(void) {
+INLINE bool replay_is_at_latest() {
     return replay_sys.frame_len == 0 || replay_sys.cursor == replay_sys.frame_len - 1;
 }
 
-INTERNAL void replay_watch(void) {
+INTERNAL void replay_watch() {
     if (replay_sys.patches == NULL) { return; }
     if (replay_sys.region_len <= 0)  { return; }
 
@@ -273,7 +308,7 @@ INTERNAL void replay_watch(void) {
     replay_sys.cursor = replay_sys.frame_len - 1;
 }
 
-INTERNAL bool replay_step_back(void) {
+INTERNAL bool replay_step_back() {
     if (replay_sys.cursor < 0) { return false; }
 
     ReplayFrame* frame = _replay_frame_at(replay_sys.cursor);
@@ -283,10 +318,13 @@ INTERNAL bool replay_step_back(void) {
     }
 
     replay_sys.cursor--;
+
+    log_trace("Replay: Step back; cursor = [%d]; offset = [%d]",
+              replay_sys.cursor, replay_sys.cursor - (replay_sys.frame_len - 1));
     return true;
 }
 
-INTERNAL bool replay_step_forward(void) {
+INTERNAL bool replay_step_forward() {
     if (replay_sys.cursor >= replay_sys.frame_len - 1) { return false; }
 
     replay_sys.cursor++;
@@ -296,6 +334,8 @@ INTERNAL bool replay_step_forward(void) {
         _replay_apply_patch(&replay_sys.patches[patch_idx], true);
     }
 
+    log_trace("Replay: Step forward; cursor = [%d]; offset = [%d]",
+              replay_sys.cursor, replay_sys.cursor - (replay_sys.frame_len - 1));
     return true;
 }
 
@@ -306,11 +346,11 @@ INTERNAL i32 replay_seek(i32 delta) {
     return moved;
 }
 
-INLINE i32 replay_timeline_offset(void) {
+INLINE i32 replay_timeline_offset() {
     return replay_sys.cursor - (replay_sys.frame_len - 1);
 }
 
-INLINE i32 replay_timeline_min_offset(void) {
+INLINE i32 replay_timeline_min_offset() {
     return -replay_sys.frame_len;
 }
 
@@ -319,11 +359,16 @@ INTERNAL bool replay_jump(i32 offset) {
     if (offset > 0)          { offset = 0; }
     if (offset < min_offset) { offset = min_offset; }
 
+    i32 old_offset    = replay_timeline_offset();
     i32 target_cursor = (replay_sys.frame_len - 1) + offset;
     replay_seek(target_cursor - replay_sys.cursor);
+
+    if (replay_timeline_offset() != old_offset) {
+        log_debug("Replay: Jumped from offset [%d] to [%d]", old_offset, replay_timeline_offset());
+    }
     return replay_sys.cursor == target_cursor;
 }
 
-INLINE i32 replay_frame_num(void) { return replay_sys.frame_len; }
+INLINE i32 replay_frame_num() { return replay_sys.frame_len; }
 
 #endif

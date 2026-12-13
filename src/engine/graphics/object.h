@@ -194,7 +194,7 @@ INLINE bool object_destroy(ObjectKey key) {
 INLINE Object* object_get(ObjectKey key)      { return object_pool_get(&object_sys.object_pool, key); }
 INLINE bool    object_is_alive(ObjectKey key) { return object_pool_is_alive(&object_sys.object_pool, key); }
 
-INTERNAL void object_update_frame(void) {
+INTERNAL void object_update_frame() {
     i32 _pool_idx = 0;
     Object* iter_object;
     while (object_pool_iterate(&object_sys.object_pool, &_pool_idx, &iter_object, NULL)) {
@@ -203,7 +203,7 @@ INTERNAL void object_update_frame(void) {
     }
 }
 
-INTERNAL void object_update_tick(void) {
+INTERNAL void object_update_tick() {
     i32 _pool_idx = 0;
     Object* iter_object;
     while (object_pool_iterate(&object_sys.object_pool, &_pool_idx, &iter_object, NULL)) {

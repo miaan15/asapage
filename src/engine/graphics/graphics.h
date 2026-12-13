@@ -42,10 +42,10 @@ INTERNAL void graphics_sys_init(GraphicsSysDesc* desc) {
     graphics_sys.ambient = desc->ambient;
 }
 
-INLINE void graphics_update_frame(void) { object_update_frame(); }
-INLINE void graphics_update_tick(void)  { object_update_tick(); }
+INLINE void graphics_update_frame() { object_update_frame(); }
+INLINE void graphics_update_tick()  { object_update_tick(); }
 
-INTERNAL void graphics_draw(void) {
+INTERNAL void graphics_draw() {
     light_rig_apply(&light_rig, &graphics_sys.light_list[0]);
 
     BeginMode3D(graphics_sys.camera); {

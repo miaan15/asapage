@@ -5,6 +5,7 @@
 #include "engine/file.h"
 #include "engine/input.h"
 #include "engine/replay.h"
+#include "engine/checkpoint.h"
 #include "engine/editor/editor.h"
 #include "engine/camera.h"
 #include "engine/graphics/asset.h"

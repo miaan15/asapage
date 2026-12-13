@@ -63,7 +63,7 @@ INTERNAL String file_concat_path(String dest, String src) {
     return file_native_path(combined);
 }
 
-INTERNAL void file_sys_init(void) {
+INTERNAL void file_sys_init() {
     string_copy_raw(file_sys.project_dir, sizeof(file_sys.project_dir), string(_PROJECT_DIR));
     string_format_raw(file_sys.source_dir, sizeof(file_sys.source_dir), "%S%S%S", file_sys.project_dir, FILE_SEPARATOR_STR, "src");
     string_format_raw(file_sys.asset_dir,  sizeof(file_sys.asset_dir),  "%S%S%S", file_sys.project_dir, FILE_SEPARATOR_STR, "asset");

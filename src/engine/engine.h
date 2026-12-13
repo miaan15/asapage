@@ -30,7 +30,6 @@ typedef struct {
     i32         core_max_str_len;
     i32         core_str_cap;
     i32         core_max_log_msg_len;
-    i32         core_log_cache_cap;
 
     i32         window_width;
     i32         window_height;
@@ -51,7 +50,6 @@ typedef struct {
     .core_max_str_len     = 1024,                    \
     .core_str_cap         = 1024,                    \
     .core_max_log_msg_len = 1024,                    \
-    .core_log_cache_cap   = 1024,                    \
     .window_width         = WINDOW_WIDTH_DEFAULT,    \
     .window_height        = WINDOW_HEIGHT_DEFAULT,   \
     .window_name          = "",                      \
@@ -71,9 +69,9 @@ INTERNAL void engine_init(EngineDesc* desc) {
         .max_str_len     = desc->core_max_str_len,
         .str_cap         = desc->core_str_cap,
         .max_log_msg_len = desc->core_max_log_msg_len,
-        .log_cache_cap   = desc->core_log_cache_cap,
     };
     runtime_init(&runtime_desc);
+    SetTraceLogLevel(LOG_DEBUG);
 
     const char* window_name = (desc->window_name != NULL) ? desc->window_name : "";
     SetConfigFlags(FLAG_WINDOW_UNDECORATED);
@@ -115,13 +113,18 @@ INTERNAL void engine_init(EngineDesc* desc) {
 
     GraphicsSysDesc gfx_desc = GRAPHICS_SYS_DESC_DEFAULT;
     graphics_sys_init(&gfx_desc);
+
+    log_debug("Engine: Initialized; mode = [%S]; window = [%d x %d]; tps = [%d]",
+              engine_mode == ENGINE_MODE_PLAY ? "PLAY" : "EDITOR",
+              screen_width, screen_height, engine_configs.tps);
 }
 
-INTERNAL void engine_destroy(void) {
+INTERNAL void engine_destroy() {
+    log_debug("Engine: Destroyed");
     arena_destroy(&omni_arena);
 }
 
-INTERNAL bool engine_on_frame(void) {
+INTERNAL bool engine_on_frame() {
     // arena swap
     frame_arena_cur_idx = 1 - frame_arena_cur_idx;
     frame_arena_ptr     = &frame_arena_buf[frame_arena_cur_idx];
@@ -146,7 +149,7 @@ INTERNAL bool engine_on_frame(void) {
     return !should_close;
 }
 
-INTERNAL bool engine_on_tick(void) {
+INTERNAL bool engine_on_tick() {
     time_delta = 1.0f / (f32)engine_configs.tps;
     bool is_on_tick = tick_accumulated_time > time_delta;
     if (is_on_tick) {
@@ -163,22 +166,22 @@ INTERNAL bool engine_on_tick(void) {
     return is_on_tick;
 }
 
-INTERNAL void engine_update_frame_late(void) {
+INTERNAL void engine_update_frame_late() {
     interpolate_alpha = tick_accumulated_time / time_delta;
 
     graphics_update_frame();
 }
 
-INTERNAL void engine_draw_begin(void) {
+INTERNAL void engine_draw_begin() {
     engine_update_frame_late();
 
     BeginDrawing();
     ClearBackground(BLACK);
 }
 
-INLINE void engine_draw_game(void) { graphics_draw(); }
+INLINE void engine_draw_game() { graphics_draw(); }
 
-INTERNAL void engine_draw_end(void) {
+INTERNAL void engine_draw_end() {
     DrawFPS(10, 10);
     EndDrawing();
 }

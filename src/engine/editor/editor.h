@@ -25,7 +25,7 @@ INTERNAL void editor_register_camera(Camera3D* camera, CameraRig* play_rig) {
     editor_sys.free_rig = *play_rig;
 }
 
-INTERNAL void editor_toggle_mode(void) {
+INTERNAL void editor_toggle_mode() {
     assert(editor_sys.camera != NULL);
     assert(editor_sys.play_rig != NULL);
 
@@ -33,14 +33,16 @@ INTERNAL void editor_toggle_mode(void) {
         engine_mode = ENGINE_MODE_EDITOR;
         camera_rig_apply(&editor_sys.free_rig, editor_sys.camera);
         EnableCursor();
+        log_debug("Editor: Mode changed to [EDITOR]");
     } else {
         engine_mode = ENGINE_MODE_PLAY;
         camera_rig_apply(editor_sys.play_rig, editor_sys.camera);
         DisableCursor();
+        log_debug("Editor: Mode changed to [PLAY]");
     }
 }
 
-INTERNAL void editor_update_frame(void) {
+INTERNAL void editor_update_frame() {
     if (engine_mode != ENGINE_MODE_EDITOR) { return; }
 
     CameraRig* rig = &editor_sys.free_rig;
@@ -69,7 +71,7 @@ INTERNAL void editor_update_frame(void) {
     editor_replay_timeline_update();
 }
 
-INTERNAL void editor_draw(void) {
+INTERNAL void editor_draw() {
     if (engine_mode != ENGINE_MODE_EDITOR) { return; }
 
     editor_replay_timeline_draw();

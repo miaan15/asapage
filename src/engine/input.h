@@ -25,7 +25,7 @@ GLOBAL InputSys input_sys;
 #define _INPUT_CACHE_ON_STATE   0x2
 #define _INPUT_CACHE_UP_STATE   0x4
 
-INTERNAL void input_sys_init(void) {
+INTERNAL void input_sys_init() {
     input_sys.keyboard_key_num      = INPUT_MAX_KEYBOARD_KEY_NUM;
     input_sys.cache_keyboard_state  = (u8*)omni_arena_alloc(input_sys.keyboard_key_num * sizeof(u8));
     input_sys.tick_keyboard_state   = (u8*)omni_arena_alloc(input_sys.keyboard_key_num * sizeof(u8));
@@ -78,12 +78,12 @@ INLINE bool input_is_mouse_down_tick(i32 button) { return _input_has_bit(input_s
 INLINE bool input_is_mouse_on_tick(i32 button)   { return _input_has_bit(input_sys.tick_mouse_state[button], _INPUT_CACHE_ON_STATE); }
 INLINE bool input_is_mouse_up_tick(i32 button)   { return _input_has_bit(input_sys.tick_mouse_state[button], _INPUT_CACHE_UP_STATE); }
 
-INLINE Vector2 input_mouse_pos(void)        { return GetMousePosition(); }
-INLINE Vector2 input_mouse_delta(void)      { return GetMouseDelta(); }
-INLINE f32     input_mouse_wheel(void)      { return GetMouseWheelMove(); }
+INLINE Vector2 input_mouse_pos()        { return GetMousePosition(); }
+INLINE Vector2 input_mouse_delta()      { return GetMouseDelta(); }
+INLINE f32     input_mouse_wheel()      { return GetMouseWheelMove(); }
 
 // update
-INTERNAL void input_update_frame(void) {
+INTERNAL void input_update_frame() {
     for (i32 i = 0; i < input_sys.keyboard_key_num; i++) {
         bool is_down = input_is_key_down(i);
         bool is_on   = input_is_key_on(i);
@@ -103,7 +103,7 @@ INTERNAL void input_update_frame(void) {
     }
 }
 
-INTERNAL void input_update_tick(void) {
+INTERNAL void input_update_tick() {
     _input_sync_tick_buffer(input_sys.cache_keyboard_state, input_sys.tick_keyboard_state, input_sys.keyboard_key_num);
     _input_sync_tick_buffer(input_sys.cache_mouse_state,    input_sys.tick_mouse_state,    input_sys.mouse_button_num);
 }

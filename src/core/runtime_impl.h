@@ -14,10 +14,7 @@ INTERNAL void runtime_init(RuntimeDesc* desc) {
     total_omni_arena_size += desc->str_cap * string_sys.str_size;
 
     total_omni_arena_size = align_up(total_omni_arena_size, MAX_ALIGN);
-    total_omni_arena_size += desc->log_cache_cap * log_sys.msg_size;
-
-    total_omni_arena_size = align_up(total_omni_arena_size, MAX_ALIGN);
-    total_omni_arena_size += desc->log_cache_cap * sizeof(LOG_LEVEL);
+    total_omni_arena_size += log_sys.msg_size;
 
     total_omni_arena_size = align_up(total_omni_arena_size, MAX_ALIGN);
     total_omni_arena_size += desc->omni_arena_size;
@@ -31,10 +28,7 @@ INTERNAL void runtime_init(RuntimeDesc* desc) {
     string_sys.ring_head    = 0;
 
     // log sys
-    log_sys.msgs_buf        = omni_arena_alloc(desc->log_cache_cap * log_sys.msg_size);
-    log_sys.levels_buf      = omni_arena_alloc(desc->log_cache_cap * sizeof(LOG_LEVEL));
-    log_sys.cache_cap       = desc->log_cache_cap;
-    log_sys.cache_len       = 0;
+    log_sys.msg_buf = omni_arena_alloc(log_sys.msg_size);
 }
 
 #endif

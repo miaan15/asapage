@@ -337,22 +337,22 @@ INTERNAL Mesh* mesh_get(MeshKey key) {
     return &graphics_asset_sys.meshes[key.idx];
 }
 
-INLINE Texture*  TEXTURE_STUB(void)      { return texture_get(TEXTURE_STUB_KEY); }
-INLINE Texture*  TEXTURE_DEFAULT(void)   { return texture_get(TEXTURE_DEFAULT_KEY); }
+INLINE Texture*  TEXTURE_STUB()      { return texture_get(TEXTURE_STUB_KEY); }
+INLINE Texture*  TEXTURE_DEFAULT()   { return texture_get(TEXTURE_DEFAULT_KEY); }
 
-INLINE Shader*   SHADER_STUB(void)       { return shader_get(SHADER_STUB_KEY); }
-INLINE Shader*   SHADER_DEFAULT(void)    { return shader_get(SHADER_DEFAULT_KEY); }
+INLINE Shader*   SHADER_STUB()       { return shader_get(SHADER_STUB_KEY); }
+INLINE Shader*   SHADER_DEFAULT()    { return shader_get(SHADER_DEFAULT_KEY); }
 
-INLINE Material* MATERIAL_STUB(void)     { return material_get(MATERIAL_STUB_KEY); }
-INLINE Material* MATERIAL_DEFAULT(void)  { return material_get(MATERIAL_DEFAULT_KEY); }
+INLINE Material* MATERIAL_STUB()     { return material_get(MATERIAL_STUB_KEY); }
+INLINE Material* MATERIAL_DEFAULT()  { return material_get(MATERIAL_DEFAULT_KEY); }
 
-INLINE Mesh*     MESH_STUB(void)         { return mesh_get(MESH_STUB_KEY); }
-INLINE Mesh*     MESH_CUBE(void)         { return mesh_get(MESH_CUBE_KEY); }
-INLINE Mesh*     MESH_SPHERE(void)       { return mesh_get(MESH_SPHERE_KEY); }
-INLINE Mesh*     MESH_PLANE(void)        { return mesh_get(MESH_PLANE_KEY); }
-INLINE Mesh*     MESH_CYLINDER(void)     { return mesh_get(MESH_CYLINDER_KEY); }
-INLINE Mesh*     MESH_CONE(void)         { return mesh_get(MESH_CONE_KEY); }
-INLINE Mesh*     MESH_TORUS(void)        { return mesh_get(MESH_TORUS_KEY); }
-INLINE Mesh*     MESH_HEMISPHERE(void)   { return mesh_get(MESH_HEMISPHERE_KEY); }
+INLINE Mesh*     MESH_STUB()         { return mesh_get(MESH_STUB_KEY); }
+INLINE Mesh*     MESH_CUBE()         { return mesh_get(MESH_CUBE_KEY); }
+INLINE Mesh*     MESH_SPHERE()       { return mesh_get(MESH_SPHERE_KEY); }
+INLINE Mesh*     MESH_PLANE()        { return mesh_get(MESH_PLANE_KEY); }
+INLINE Mesh*     MESH_CYLINDER()     { return mesh_get(MESH_CYLINDER_KEY); }
+INLINE Mesh*     MESH_CONE()         { return mesh_get(MESH_CONE_KEY); }
+INLINE Mesh*     MESH_TORUS()        { return mesh_get(MESH_TORUS_KEY); }
+INLINE Mesh*     MESH_HEMISPHERE()   { return mesh_get(MESH_HEMISPHERE_KEY); }
 
 #endif
