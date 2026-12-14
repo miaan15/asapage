@@ -7,6 +7,12 @@
 #include <stddef.h>
 #include <stdbool.h>
 #include <float.h>
+#include <stdarg.h>
+#if defined(_WIN32) || defined(_WIN64)
+    #define WIN32_LEAN_AND_MEAN
+    #define NOGDI
+    #define NOUSER
+#endif
 
 //
 #define INTERNAL        static

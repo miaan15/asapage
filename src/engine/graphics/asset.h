@@ -270,36 +270,111 @@ typedef struct {
     i32         mesh_num;
 } ModelLoadResult;
 
+INTERNAL Mesh _asset_merge_model_meshes(Model* model, i32 mesh_num) {
+    assert(model != NULL);
+    assert(mesh_num > 0);
+
+    i32 vertex_num   = 0;
+    i32 triangle_num = 0;
+    for (i32 i = 0; i < mesh_num; i++) {
+        vertex_num   += model->meshes[i].vertexCount;
+        triangle_num += model->meshes[i].triangleCount;
+    }
+
+    // raylib indices are 16-bit, a merge beyond that cannot be addressed
+    if (vertex_num > 65535) {
+        log_warn("_asset_merge_model_meshes: vertex count [%d] exceeds 16-bit indices; using first mesh", vertex_num);
+        mesh_num = 1;
+        vertex_num   = model->meshes[0].vertexCount;
+        triangle_num = model->meshes[0].triangleCount;
+    }
+
+    Mesh merged = { 0 };
+    if (vertex_num == 0) { return merged; }
+
+    merged.vertexCount   = vertex_num;
+    merged.triangleCount = triangle_num;
+    merged.vertices      = (float*)omni_arena_alloc(sizeof(float) * 3 * vertex_num);
+    merged.texcoords     = (float*)omni_arena_alloc(sizeof(float) * 2 * vertex_num);
+    merged.normals       = (float*)omni_arena_alloc(sizeof(float) * 3 * vertex_num);
+    if (triangle_num > 0) {
+        merged.indices = (unsigned short*)omni_arena_alloc(sizeof(unsigned short) * 3 * triangle_num);
+    }
+
+    mem_zero(merged.vertices, sizeof(float) * 3 * vertex_num);
+    mem_zero(merged.texcoords, sizeof(float) * 2 * vertex_num);
+    mem_zero(merged.normals, sizeof(float) * 3 * vertex_num);
+    if (merged.indices != NULL) {
+        mem_zero(merged.indices, sizeof(unsigned short) * 3 * triangle_num);
+    }
+
+    i32 vertex_off = 0;
+    i32 index_off  = 0;
+    for (i32 i = 0; i < mesh_num; i++) {
+        Mesh* src = &model->meshes[i];
+
+        if (src->vertices != NULL) {
+            mem_copy(&merged.vertices[vertex_off * 3], src->vertices, sizeof(float) * 3 * src->vertexCount);
+        }
+        if (src->texcoords != NULL) {
+            mem_copy(&merged.texcoords[vertex_off * 2], src->texcoords, sizeof(float) * 2 * src->vertexCount);
+        }
+        if (src->normals != NULL) {
+            mem_copy(&merged.normals[vertex_off * 3], src->normals, sizeof(float) * 3 * src->vertexCount);
+        } else {
+            for (i32 v = 0; v < src->vertexCount; v++) {
+                merged.normals[(vertex_off + v) * 3 + 2] = 1.0f;
+            }
+        }
+        if (merged.indices != NULL) {
+            for (i32 t = 0; t < src->triangleCount * 3; t++) {
+                unsigned short index = (src->indices != NULL) ? src->indices[t] : (unsigned short)t;
+                merged.indices[index_off + t] = (unsigned short)(index + vertex_off);
+            }
+        }
+
+        vertex_off += src->vertexCount;
+        index_off  += src->triangleCount * 3;
+    }
+
+    if (vertex_num > 0) {
+        UploadMesh(&merged, false);
+    }
+
+    return merged;
+}
+
 INTERNAL ModelLoadResult model_load(String path, Arena* arena) {
     if (arena == NULL) { arena = tick_arena_ptr; }
 
     Model model = LoadModel(path.buf);
 
     ModelLoadResult result = { 0 };
-    result.mesh_num = model.meshCount;
 
-    if (result.mesh_num > 0) {
-        result.mesh_keys = (MeshKey*)arena_alloc(arena, sizeof(MeshKey) * result.mesh_num);
-        result.meshes    = (Mesh**)arena_alloc(arena, sizeof(Mesh*) * result.mesh_num);
-        for (i32 i = 0; i < result.mesh_num; i++) {
-            i32 idx = _asset_alloc_slot(&graphics_asset_sys.mesh_len, graphics_asset_sys.mesh_cap, "model_load");
-            if (idx == 0) {
-                result.mesh_keys[i] = MESH_STUB_KEY;
-                result.meshes[i]    = &graphics_asset_sys.meshes[0];
-                continue;
-            }
+    if (model.meshCount > 0) {
+        // one merged mesh per model file: one object per model entity
+        result.mesh_num  = 1;
+        result.mesh_keys = (MeshKey*)arena_alloc(arena, sizeof(MeshKey));
+        result.meshes    = (Mesh**)arena_alloc(arena, sizeof(Mesh*));
 
+        i32 idx = _asset_alloc_slot(&graphics_asset_sys.mesh_len, graphics_asset_sys.mesh_cap, "model_load");
+        if (idx == 0) {
+            result.mesh_keys[0] = MESH_STUB_KEY;
+            result.meshes[0]    = &graphics_asset_sys.meshes[0];
+        } else {
             Mesh* new_mesh = &graphics_asset_sys.meshes[idx];
-            *new_mesh = model.meshes[i];
+            *new_mesh = _asset_merge_model_meshes(&model, model.meshCount);
             graphics_asset_sys.mesh_num++;
 
-            log_debug(".Loaded Mesh [%d] from model: path = [%s]; vertex_num = [%d]; triangle_num = [%d]",
-                      idx, path, new_mesh->vertexCount, new_mesh->triangleCount);
+            log_debug(".Loaded Mesh [%d] from model: path = [%s]; src_mesh_num = [%d]; vertex_num = [%d]; triangle_num = [%d]",
+                      idx, path, model.meshCount, new_mesh->vertexCount, new_mesh->triangleCount);
 
-            result.mesh_keys[i] = (MeshKey){ .idx = idx };
-            result.meshes[i]    = new_mesh;
+            result.mesh_keys[0] = (MeshKey){ .idx = idx };
+            result.meshes[0]    = new_mesh;
         }
     }
+
+    UnloadModel(model);
 
     log_debug("Loaded Model: path = [%s]; mesh_num = [%d]", path, result.mesh_num);
     return result;
