@@ -1,5 +1,5 @@
-#ifndef ENGINE_EDITOR_REPLAY_TIMELINE_H
-#define ENGINE_EDITOR_REPLAY_TIMELINE_H
+#ifndef ENGINE_EDITOR_REPLAY_TIMELINE_UI_H
+#define ENGINE_EDITOR_REPLAY_TIMELINE_UI_H
 
 #include "../replay/replay.h"
 #include "../core/input.h"

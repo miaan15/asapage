@@ -47,9 +47,9 @@ typedef struct {
 #define ENGINE_DESC_DEFAULT ((EngineDesc){ \
     .engine_mode          = ENGINE_MODE_PLAY,        \
     .core_omni_arena_size = OMNI_ARENA_SIZE_DEFAULT, \
-    .core_max_str_len     = 1024,                    \
+    .core_max_str_len     = 2048,                    \
     .core_str_cap         = 1024,                    \
-    .core_max_log_msg_len = 1024,                    \
+    .core_max_log_msg_len = 2048,                    \
     .window_width         = WINDOW_WIDTH_DEFAULT,    \
     .window_height        = WINDOW_HEIGHT_DEFAULT,   \
     .window_name          = "",                      \

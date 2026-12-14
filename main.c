@@ -135,7 +135,11 @@ int main() {
 
     while (engine_on_frame()) {
         if (input_is_key_down(KEY_ESCAPE)) {
-            editor_toggle_mode();
+            if (checkpoint_ui_is_open()) {
+                checkpoint_ui_close();
+            } else {
+                editor_toggle_mode();
+            }
         }
 
         while (engine_on_tick()) {
@@ -145,11 +149,15 @@ int main() {
             }
         }
 
+        checkpoint_ui_update_frame();
+
         if (engine_mode == ENGINE_MODE_PLAY) {
             handle_fps_camera();
         } else {
-            if (input_is_key_down(KEY_LEFT))  { replay_step_back(); }
-            if (input_is_key_down(KEY_RIGHT)) { replay_step_forward(); }
+            if (!checkpoint_ui_is_open()) {
+                if (input_is_key_down(KEY_LEFT))  { replay_step_back(); }
+                if (input_is_key_down(KEY_RIGHT)) { replay_step_forward(); }
+            }
 
             editor_update_frame();
         }
@@ -159,6 +167,8 @@ int main() {
             engine_draw_game();
 
             editor_draw();
+
+            checkpoint_ui_draw();
 
         } engine_draw_end();
     }

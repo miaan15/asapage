@@ -13,11 +13,15 @@
     #define FILE_SEPARATOR_STR  "/"
 #endif
 
+#define CHECKPOINT_DIR_NAME         "_engine"
+#define CHECKPOINT_SUBDIR_NAME      "checkpoint"
+
 typedef struct {
     char    project_dir[512];
     char    source_dir[512];
     char    asset_dir[512];
     char    cache_dir[512];
+    char    checkpoint_dir[512];
 } FileSys;
 
 GLOBAL FileSys file_sys;
@@ -68,12 +72,16 @@ INTERNAL void file_sys_init() {
     string_format_raw(file_sys.source_dir, sizeof(file_sys.source_dir), "%S%S%S", file_sys.project_dir, FILE_SEPARATOR_STR, "src");
     string_format_raw(file_sys.asset_dir,  sizeof(file_sys.asset_dir),  "%S%S%S", file_sys.project_dir, FILE_SEPARATOR_STR, "asset");
     string_format_raw(file_sys.cache_dir,  sizeof(file_sys.cache_dir),  "%S%S%S", file_sys.project_dir, FILE_SEPARATOR_STR, "cache");
+    string_format_raw(file_sys.checkpoint_dir, sizeof(file_sys.checkpoint_dir), "%S%S%S%S%S",
+                      file_sys.project_dir, FILE_SEPARATOR_STR, CHECKPOINT_DIR_NAME,
+                      FILE_SEPARATOR_STR, CHECKPOINT_SUBDIR_NAME);
 }
 
-INLINE String file_project_path(String path) { return file_concat_path(string(file_sys.project_dir), path); }
-INLINE String file_source_path(String path)  { return file_concat_path(string(file_sys.source_dir),  path); }
-INLINE String file_asset_path(String path)   { return file_concat_path(string(file_sys.asset_dir),   path); }
-INLINE String file_cache_path(String path)   { return file_concat_path(string(file_sys.cache_dir),   path); }
+INLINE String file_project_path(String path)    { return file_concat_path(string(file_sys.project_dir),    path); }
+INLINE String file_source_path(String path)     { return file_concat_path(string(file_sys.source_dir),     path); }
+INLINE String file_asset_path(String path)      { return file_concat_path(string(file_sys.asset_dir),      path); }
+INLINE String file_cache_path(String path)      { return file_concat_path(string(file_sys.cache_dir),      path); }
+INLINE String file_checkpoint_path(String path) { return file_concat_path(string(file_sys.checkpoint_dir), path); }
 
 INTERNAL String file_read(String path) {
     String native_path = file_native_path(path);

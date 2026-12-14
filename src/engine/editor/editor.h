@@ -3,7 +3,8 @@
 
 #include "../core/input.h"
 #include "../graphics/camera.h"
-#include "replay_timeline.h"
+#include "checkpoint_ui.h"
+#include "replay_timeline_ui.h"
 
 #define EDITOR_CAMERA_MOVE_SPEED   10.0f
 #define EDITOR_CAMERA_SENSITIVITY  0.005f
@@ -44,6 +45,7 @@ INTERNAL void editor_toggle_mode() {
 
 INTERNAL void editor_update_frame() {
     if (engine_mode != ENGINE_MODE_EDITOR) { return; }
+    if (checkpoint_ui_is_open()) { return; }
 
     CameraRig* rig = &editor_sys.free_rig;
     if (input_is_mouse_on(MOUSE_BUTTON_RIGHT)) {
