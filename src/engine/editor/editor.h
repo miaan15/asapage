@@ -10,34 +10,26 @@
 #define EDITOR_CAMERA_SENSITIVITY  0.005f
 
 typedef struct {
-    Camera3D*  camera;
-    CameraRig* play_rig;
-    CameraRig  free_rig;
+    CameraRig   free_rig;
+    bool        has_free_rig;
 } EditorSys;
 
 GLOBAL EditorSys editor_sys;
 
-INTERNAL void editor_register_camera(Camera3D* camera, CameraRig* play_rig) {
-    assert(camera != NULL);
-    assert(play_rig != NULL);
-
-    editor_sys.camera   = camera;
-    editor_sys.play_rig = play_rig;
-    editor_sys.free_rig = *play_rig;
-}
-
 INTERNAL void editor_toggle_mode() {
-    assert(editor_sys.camera != NULL);
-    assert(editor_sys.play_rig != NULL);
-
     if (engine_mode == ENGINE_MODE_PLAY) {
         engine_mode = ENGINE_MODE_EDITOR;
-        camera_rig_apply(&editor_sys.free_rig, editor_sys.camera);
+        if (!editor_sys.has_free_rig) {
+            editor_sys.free_rig      = _camera_rig;
+            editor_sys.free_rig.mode = CAMERA_RIG_MODE_RAW;
+            editor_sys.has_free_rig  = true;
+        }
+        camera_rig_apply(&editor_sys.free_rig, &graphics_sys.camera);
         EnableCursor();
         log_debug("Editor: Mode changed to [EDITOR]");
     } else {
         engine_mode = ENGINE_MODE_PLAY;
-        camera_rig_apply(editor_sys.play_rig, editor_sys.camera);
+        camera_apply();
         DisableCursor();
         log_debug("Editor: Mode changed to [PLAY]");
     }
@@ -68,7 +60,7 @@ INTERNAL void editor_update_frame() {
         }
     }
 
-    camera_rig_apply(rig, editor_sys.camera);
+    camera_rig_apply(rig, &graphics_sys.camera);
 
     editor_replay_timeline_update();
 }

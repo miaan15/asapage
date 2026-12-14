@@ -2,6 +2,7 @@
 #define ENGINE_ENTITY_EFFECT_H
 
 #include "def.h"
+#include "../replay/replay.h"
 
 typedef struct {
     union {
@@ -193,6 +194,11 @@ INTERNAL void effect_sys_init(i32 effect_cap) {
     effect_pool_init(&effect_sys.effect_pool, &omni_arena, effect_cap);
     effect_sys.effect_num   = 0;
     effect_sys.resolve_func = NULL;
+
+    replay_register("effect_sys",      &effect_sys,                          sizeof(EffectSys),             sizeof(EffectSys), 0);
+    replay_register("effect_data",     effect_sys.effect_pool.data_buf,      sizeof(Effect) * effect_cap,   sizeof(Effect),    0);
+    replay_register("effect_flag",     effect_sys.effect_pool.flag_buf,      sizeof(i32) * effect_cap,      sizeof(i32),       0);
+    replay_register("effect_validate", effect_sys.effect_pool.validate_buf,  sizeof(i8) * effect_cap,       sizeof(i8),        0);
 }
 
 INLINE void effect_sys_set_resolve_func(EffectResolveFunc resolve_func) {

@@ -8,6 +8,7 @@
 #include "replay/checkpoint.h"
 #include "graphics/lighting.h"
 #include "graphics/graphics.h"
+#include "graphics/camera.h"
 #include "entity/entity.h"
 
 #include <stdlib.h>
@@ -125,6 +126,7 @@ INTERNAL void engine_init(EngineDesc* desc) {
     GraphicsSysDesc gfx_desc = GRAPHICS_SYS_DESC_DEFAULT;
     graphics_sys_init(&gfx_desc);
 
+    camera_sys_init();
     effect_sys_init(desc->effect_cap);
     action_sys_init(desc->action_cap);
     entity_sys_init(desc->entity_cap);
@@ -179,6 +181,8 @@ INTERNAL bool engine_on_tick() {
 
         input_update_tick();
         graphics_update_tick();
+        entity_update_tick();
+        camera_update_tick();
     }
     return is_on_tick;
 }
@@ -187,6 +191,11 @@ INTERNAL void engine_update_frame_late() {
     interpolate_alpha = tick_accumulated_time / time_delta;
 
     graphics_update_frame();
+    entity_update_frame();
+    if (engine_mode == ENGINE_MODE_PLAY) {
+        camera_update_frame();
+        camera_apply();
+    }
 }
 
 INTERNAL void engine_draw_begin() {

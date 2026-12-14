@@ -44,6 +44,9 @@ struct Entity {
     Quaternion                  rot;
     Vector3                     scale;
 
+    Vector3                     last_tick_pos;
+    Quaternion                  last_tick_rot;
+
     EntityUpdateFunc            func_update;
 
     // state
@@ -179,6 +182,11 @@ INTERNAL bool entity_pool_iterate(EntityPool* pool, i32* iter_idx, Entity** r_in
 INTERNAL void entity_sys_init(i32 entity_cap) {
     entity_pool_init(&entity_sys.entity_pool, &omni_arena, entity_cap);
     entity_sys.entity_num = 0;
+
+    replay_register("entity_sys",      &entity_sys,                          sizeof(EntitySys),             sizeof(EntitySys), 0);
+    replay_register("entity_data",     entity_sys.entity_pool.data_buf,      sizeof(Entity) * entity_cap,   sizeof(Entity),    0);
+    replay_register("entity_flag",     entity_sys.entity_pool.flag_buf,      sizeof(i32) * entity_cap,      sizeof(i32),       0);
+    replay_register("entity_validate", entity_sys.entity_pool.validate_buf,  sizeof(i8) * entity_cap,       sizeof(i8),        0);
 }
 
 INLINE Entity* entity_get(EntityKey key)      { return entity_pool_get(&entity_sys.entity_pool, key); }
@@ -321,8 +329,8 @@ INTERNAL EntityKey entity_create(EntityDesc* desc, Entity** out_entity) {
     }
 
     new_entity->type        = desc->type;
-    new_entity->pos         = desc->object_desc.pos;
-    new_entity->rot         = desc->object_desc.rot;
+    new_entity->pos         = new_entity->last_tick_pos = desc->object_desc.pos;
+    new_entity->rot         = new_entity->last_tick_rot = desc->object_desc.rot;
     new_entity->scale       = desc->object_desc.scale;
     new_entity->func_update = desc->func_update;
 
@@ -360,6 +368,36 @@ INTERNAL bool entity_destroy(EntityKey key) {
 }
 
 // update
+INTERNAL void entity_update_tick() {
+    i32 _pool_idx = 0;
+    Entity* iter_entity;
+    while (entity_pool_iterate(&entity_sys.entity_pool, &_pool_idx, &iter_entity, NULL)) {
+        iter_entity->last_tick_pos = iter_entity->pos;
+        iter_entity->last_tick_rot = iter_entity->rot;
+    }
+}
+
+INTERNAL void entity_update_frame() {
+    i32 _pool_idx = 0;
+    Entity* iter_entity;
+    while (entity_pool_iterate(&entity_sys.entity_pool, &_pool_idx, &iter_entity, NULL)) {
+        if (!object_is_alive(iter_entity->object_key)) { continue; }
+
+        Object* obj = object_get(iter_entity->object_key);
+        obj->pos   = iter_entity->pos;
+        obj->rot   = iter_entity->rot;
+        obj->scale = iter_entity->scale;
+
+        if (engine_mode == ENGINE_MODE_PLAY) {
+            obj->frame_pos = Vector3Lerp(iter_entity->last_tick_pos, iter_entity->pos, interpolate_alpha);
+            obj->frame_rot = QuaternionSlerp(iter_entity->last_tick_rot, iter_entity->rot, interpolate_alpha);
+        } else {
+            obj->frame_pos = iter_entity->pos;
+            obj->frame_rot = iter_entity->rot;
+        }
+    }
+}
+
 INTERNAL void entity_sys_update_tick() {
     i32 _pool_idx = 0;
     Entity* iter_entity;

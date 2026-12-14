@@ -24,13 +24,6 @@ GLOBAL const char* mesh_def_paths[] = {
 };
 GLOBAL MeshKey mesh_keys[MESH_DEF_COUNT];
 
-GLOBAL Camera3D* camera;
-GLOBAL CameraRig player_cam = {
-    .pos   = { 0.0f, 1.7f, 5.0f },
-    .yaw   = 0.0f,
-    .pitch = 0.0f,
-};
-
 typedef enum {
     ENTITY_TYPE_NONE = 0,
     ENTITY_TYPE_BOAT,
@@ -60,7 +53,10 @@ INTERNAL Quaternion quat_from_yaw_pitch(f32 yaw, f32 pitch) {
 }
 
 INTERNAL void update_player() {
-    Vector3 forward_flat = Vector3Normalize((Vector3){ sinf(player_cam.yaw), 0.0f, -cosf(player_cam.yaw) });
+    f32 yaw   = camera_get_yaw();
+    f32 pitch = camera_get_pitch();
+
+    Vector3 forward_flat = Vector3Normalize((Vector3){ sinf(yaw), 0.0f, -cosf(yaw) });
     Vector3 right_flat   = Vector3Normalize(Vector3CrossProduct(forward_flat, (Vector3){ 0.0f, 1.0f, 0.0f }));
 
     Vector3 move_dir = { 0.0f, 0.0f, 0.0f };
@@ -70,25 +66,25 @@ INTERNAL void update_player() {
     if (input_is_key_on_tick(KEY_A)) { move_dir = Vector3Subtract(move_dir, right_flat); }
 
     if (Vector3Length(move_dir) > 0.0f) {
-        move_dir       = Vector3Normalize(move_dir);
-        player_cam.pos = Vector3Add(player_cam.pos, Vector3Scale(move_dir, PLAYER_MOVE_SPEED * time_delta));
+        move_dir = Vector3Normalize(move_dir);
+        camera_set_pos(Vector3Add(camera_get_pos(), Vector3Scale(move_dir, PLAYER_MOVE_SPEED * time_delta)));
     }
 
-    Vector3 look_forward = camera_rig_forward(&player_cam);
-    Vector3 look_right   = camera_rig_right(&player_cam);
+    Vector3 look_forward = camera_forward();
+    Vector3 look_right   = camera_right();
     Vector3 look_up      = Vector3CrossProduct(look_right, look_forward);
 
     Entity* rod_entity = entity_get(rod_entity_key);
     rod_entity->pos = Vector3Add(
-        Vector3Subtract(Vector3Add(player_cam.pos, Vector3Scale(look_right, 0.45f)), Vector3Scale(look_up, 0.35f)),
+        Vector3Subtract(Vector3Add(camera_get_pos(), Vector3Scale(look_right, 0.45f)), Vector3Scale(look_up, 0.35f)),
         Vector3Scale(look_forward, 0.8f)
     );
-    rod_entity->rot = quat_from_yaw_pitch(-player_cam.yaw, player_cam.pitch);
+    rod_entity->rot = quat_from_yaw_pitch(-yaw, pitch);
 }
 
 INTERNAL void handle_fps_camera() {
-    camera_rig_rotate(&player_cam, input_mouse_delta(), CAMERA_SENSITIVITY);
-    camera_rig_apply(&player_cam, camera);
+    camera_rotate(input_mouse_delta(), CAMERA_SENSITIVITY);
+    camera_apply();
 }
 
 int main() {
@@ -101,6 +97,10 @@ int main() {
 
     TextureKey  wood_texture_key  = texture_create(file_asset_path(string("wood.jpg")), NULL);
     MaterialKey wood_material_key = material_create(SHADER_DEFAULT_KEY, wood_texture_key, NULL);
+
+    camera_set_mode(CAMERA_RIG_MODE_GAMEPLAY);
+    camera_set_pos((Vector3){ 0.0f, 1.7f, 5.0f });
+    camera_sync_interp();
 
     EntityDesc boat_desc = {
         .type        = ENTITY_TYPE_BOAT,
@@ -121,29 +121,12 @@ int main() {
         .object_desc = {
             .mesh_key     = mesh_keys[MESH_DEF_FISHING_ROD],
             .material_key = wood_material_key,
-            .pos          = player_cam.pos,
+            .pos          = camera_get_pos(),
             .rot          = QuaternionIdentity(),
             .scale        = { 1.0f, 1.0f, 1.0f },
         },
     };
     rod_entity_key = entity_create(&rod_desc, NULL);
-
-    replay_register("player_cam", &player_cam, sizeof(player_cam), sizeof(player_cam), 0);
-    {
-        Entity* rod_entity = entity_get(rod_entity_key);
-        replay_register("rod_entity_pos", &rod_entity->pos, sizeof(Vector3), sizeof(Vector3), 0);
-        replay_register("rod_entity_rot", &rod_entity->rot, sizeof(Quaternion), sizeof(Quaternion), 0);
-
-        Object* rod_object = object_get(rod_entity->object_key);
-        replay_register("rod_pos", &rod_object->pos, sizeof(Vector3), sizeof(Vector3), 0);
-        replay_register("rod_rot", &rod_object->rot, sizeof(Quaternion), sizeof(Quaternion), 0);
-    }
-
-    camera             = &graphics_sys.camera;
-    camera->up         = (Vector3){ 0.0f, 1.0f, 0.0f };
-    camera->fovy       = 60.0f;
-    camera->projection = CAMERA_PERSPECTIVE;
-    editor_register_camera(camera, &player_cam);
 
     graphics_sys.ambient       = (Vector4){ 0.1f, 0.1f, 0.1f, 1.0f };
     graphics_sys.light_list[0] = (Light){ .enabled = 1, .dir = { 0.0f, -1.0f,  0.0f }, .color = { 0.3f, 0.3f, 0.3f, 1.0f } };
@@ -169,7 +152,7 @@ int main() {
                 entity_sys_update_tick();
                 effect_sys_update_tick();
                 action_sys_update_tick();
-                replay_watch();
+                // replay_watch();
             }
         }
 

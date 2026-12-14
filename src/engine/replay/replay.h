@@ -3,9 +3,9 @@
 
 #include "../core/internal.h"
 
-#define REPLAY_REGION_CAP_DEFAULT   16
+#define REPLAY_REGION_CAP_DEFAULT   64
 #define REPLAY_FRAME_CAP_DEFAULT    256
-#define REPLAY_PATCH_CAP_DEFAULT    4096
+#define REPLAY_PATCH_CAP_DEFAULT    16384
 #define REPLAY_NAME_MAX_LEN         256 // 255 chars + null terminator
 #define REPLAY_CELL_SIZE            MAX_ALIGN
 #define REPLAY_REGION_NONE          (-1)
