@@ -104,7 +104,7 @@ INTERNAL bool _checkpoint_make_unique_path(const char* prefix, char* name_out, u
 
     char base[CHECKPOINT_NAME_MAX_LEN];
     if (prefix != NULL && prefix[0] != '\0') {
-        string_format_raw(base, sizeof(base), "%S_%S", prefix, timestamp);
+        string_format_raw(base, sizeof(base), "%S%S", prefix, timestamp);
     } else {
         string_copy_raw(base, sizeof(base), string(timestamp));
     }

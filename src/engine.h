@@ -12,6 +12,7 @@
 #include "engine/graphics/asset.h"
 #include "engine/graphics/object.h"
 #include "engine/graphics/graphics.h"
+#include "engine/entity/entity.h"
 #include "engine/engine.h"
 
 #endif

@@ -31,8 +31,15 @@ GLOBAL CameraRig player_cam = {
     .pitch = 0.0f,
 };
 
-GLOBAL ObjectKey boat_object_key;
-GLOBAL ObjectKey rod_object_key;
+typedef enum {
+    ENTITY_TYPE_NONE = 0,
+    ENTITY_TYPE_BOAT,
+    ENTITY_TYPE_FISHING_ROD,
+    ENTITY_TYPE_COUNT,
+} ENTITY_TYPE;
+
+GLOBAL EntityKey boat_entity_key;
+GLOBAL EntityKey rod_entity_key;
 
 #define PLAYER_MOVE_SPEED   8.0f
 #define CAMERA_SENSITIVITY  0.005f
@@ -71,12 +78,12 @@ INTERNAL void update_player() {
     Vector3 look_right   = camera_rig_right(&player_cam);
     Vector3 look_up      = Vector3CrossProduct(look_right, look_forward);
 
-    Object* rod_obj = object_get(rod_object_key);
-    rod_obj->pos = Vector3Add(
+    Entity* rod_entity = entity_get(rod_entity_key);
+    rod_entity->pos = Vector3Add(
         Vector3Subtract(Vector3Add(player_cam.pos, Vector3Scale(look_right, 0.45f)), Vector3Scale(look_up, 0.35f)),
         Vector3Scale(look_forward, 0.8f)
     );
-    rod_obj->rot = quat_from_yaw_pitch(-player_cam.yaw, player_cam.pitch);
+    rod_entity->rot = quat_from_yaw_pitch(-player_cam.yaw, player_cam.pitch);
 }
 
 INTERNAL void handle_fps_camera() {
@@ -95,27 +102,39 @@ int main() {
     TextureKey  wood_texture_key  = texture_create(file_asset_path(string("wood.jpg")), NULL);
     MaterialKey wood_material_key = material_create(SHADER_DEFAULT_KEY, wood_texture_key, NULL);
 
-    ObjectDesc boat_desc = {
-        .mesh_key     = mesh_keys[MESH_DEF_BOAT],
-        .material_key = wood_material_key,
-        .pos          = { 0.0f, 0.0f, -2.0f },
-        .rot          = QuaternionIdentity(),
-        .scale        = { 1.0f, 1.0f, 1.0f },
+    EntityDesc boat_desc = {
+        .type        = ENTITY_TYPE_BOAT,
+        .has_object  = true,
+        .object_desc = {
+            .mesh_key     = mesh_keys[MESH_DEF_BOAT],
+            .material_key = wood_material_key,
+            .pos          = { 0.0f, 0.0f, -2.0f },
+            .rot          = QuaternionIdentity(),
+            .scale        = { 1.0f, 1.0f, 1.0f },
+        },
     };
-    boat_object_key = object_create(&boat_desc, NULL);
+    boat_entity_key = entity_create(&boat_desc, NULL);
 
-    ObjectDesc rod_desc = {
-        .mesh_key     = mesh_keys[MESH_DEF_FISHING_ROD],
-        .material_key = wood_material_key,
-        .pos          = player_cam.pos,
-        .rot          = QuaternionIdentity(),
-        .scale        = { 1.0f, 1.0f, 1.0f },
+    EntityDesc rod_desc = {
+        .type        = ENTITY_TYPE_FISHING_ROD,
+        .has_object  = true,
+        .object_desc = {
+            .mesh_key     = mesh_keys[MESH_DEF_FISHING_ROD],
+            .material_key = wood_material_key,
+            .pos          = player_cam.pos,
+            .rot          = QuaternionIdentity(),
+            .scale        = { 1.0f, 1.0f, 1.0f },
+        },
     };
-    rod_object_key = object_create(&rod_desc, NULL);
+    rod_entity_key = entity_create(&rod_desc, NULL);
 
     replay_register("player_cam", &player_cam, sizeof(player_cam), sizeof(player_cam), 0);
     {
-        Object* rod_object = object_get(rod_object_key);
+        Entity* rod_entity = entity_get(rod_entity_key);
+        replay_register("rod_entity_pos", &rod_entity->pos, sizeof(Vector3), sizeof(Vector3), 0);
+        replay_register("rod_entity_rot", &rod_entity->rot, sizeof(Quaternion), sizeof(Quaternion), 0);
+
+        Object* rod_object = object_get(rod_entity->object_key);
         replay_register("rod_pos", &rod_object->pos, sizeof(Vector3), sizeof(Vector3), 0);
         replay_register("rod_rot", &rod_object->rot, sizeof(Quaternion), sizeof(Quaternion), 0);
     }
@@ -131,6 +150,8 @@ int main() {
     graphics_sys.light_list[1] = (Light){ .enabled = 1, .dir = { 0.0f,  0.0f,  1.0f }, .color = { 1.0f, 1.0f, 0.5f, 1.0f } };
     graphics_sys.light_list[2] = (Light){ .enabled = 1, .dir = { 0.0f,  0.0f, -1.0f }, .color = { 0.3f, 0.3f, 0.1f, 1.0f } };
 
+    engine_hotreload();
+
     DisableCursor();
 
     while (engine_on_frame()) {
@@ -145,6 +166,9 @@ int main() {
         while (engine_on_tick()) {
             if (engine_mode == ENGINE_MODE_PLAY) {
                 update_player();
+                entity_sys_update_tick();
+                effect_sys_update_tick();
+                action_sys_update_tick();
                 replay_watch();
             }
         }

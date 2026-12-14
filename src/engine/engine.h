@@ -5,8 +5,12 @@
 #include "core/file.h"
 #include "core/input.h"
 #include "replay/replay.h"
+#include "replay/checkpoint.h"
 #include "graphics/lighting.h"
 #include "graphics/graphics.h"
+#include "entity/entity.h"
+
+#include <stdlib.h>
 
 typedef struct {
     i32 tps;
@@ -42,6 +46,10 @@ typedef struct {
     i32         replay_region_cap;
     i32         replay_frame_cap;
     i32         replay_patch_cap;
+
+    i32         entity_cap;
+    i32         effect_cap;
+    i32         action_cap;
 } EngineDesc;
 
 #define ENGINE_DESC_DEFAULT ((EngineDesc){ \
@@ -59,6 +67,9 @@ typedef struct {
     .replay_region_cap    = REPLAY_REGION_CAP_DEFAULT,\
     .replay_frame_cap     = REPLAY_FRAME_CAP_DEFAULT, \
     .replay_patch_cap     = REPLAY_PATCH_CAP_DEFAULT, \
+    .entity_cap           = ENTITY_CAP_DEFAULT,       \
+    .effect_cap           = EFFECT_CAP_DEFAULT,       \
+    .action_cap           = ACTION_CAP_DEFAULT,       \
 })
 
 INTERNAL void engine_init(EngineDesc* desc) {
@@ -114,12 +125,18 @@ INTERNAL void engine_init(EngineDesc* desc) {
     GraphicsSysDesc gfx_desc = GRAPHICS_SYS_DESC_DEFAULT;
     graphics_sys_init(&gfx_desc);
 
+    effect_sys_init(desc->effect_cap);
+    action_sys_init(desc->action_cap);
+    entity_sys_init(desc->entity_cap);
+
     log_debug("Engine: Initialized; mode = [%S]; window = [%d x %d]; tps = [%d]",
               engine_mode == ENGINE_MODE_PLAY ? "PLAY" : "EDITOR",
               screen_width, screen_height, engine_configs.tps);
 }
 
 INTERNAL void engine_destroy() {
+    checkpoint_save("exited_");
+
     log_debug("Engine: Destroyed");
     arena_destroy(&omni_arena);
 }
@@ -184,6 +201,17 @@ INLINE void engine_draw_game() { graphics_draw(); }
 INTERNAL void engine_draw_end() {
     DrawFPS(10, 10);
     EndDrawing();
+}
+
+INTERNAL void engine_hotreload() {
+    const char* name = getenv("ASAPAGE_CHECKPOINT");
+    if (name == NULL || name[0] == '\0') { return; }
+
+    if (checkpoint_load(name)) {
+        log_info("engine_hotreload: Loaded [%S]", name);
+    } else {
+        log_warn("engine_hotreload: Failed to load [%S]; starting fresh", name);
+    }
 }
 
 INLINE isize engine_mem_offset(void* ptr) { return (char*)ptr - (char*)omni_arena.buf; }
