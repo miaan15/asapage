@@ -116,7 +116,7 @@ INTERNAL void camera_sys_init() {
     graphics_sys.camera.fovy       = 60.0f;
     graphics_sys.camera.projection = CAMERA_PERSPECTIVE;
 
-    replay_register("camera_rig", &_camera_rig, sizeof(CameraRig), sizeof(CameraRig), 0);
+    checkpoint_register("camera_rig", &_camera_rig, sizeof(CameraRig), sizeof(CameraRig), 0);
 }
 
 INLINE void            camera_set_mode(CAMERA_RIG_MODE mode) { _camera_rig.mode = mode; }

@@ -2,7 +2,7 @@
 #define ENGINE_GRAPHICS_OBJECT_H
 
 #include "asset.h"
-#include "../replay/replay.h"
+#include "../checkpoint/checkpoint.h"
 
 typedef struct {
     union {
@@ -159,10 +159,10 @@ INTERNAL void object_sys_init(i32 object_cap) {
     object_pool_init(&object_sys.object_pool, &omni_arena, object_cap);
     object_sys.object_num = 0;
 
-    replay_register("object_sys",      &object_sys,                          sizeof(ObjectSys),             sizeof(ObjectSys), 0);
-    replay_register("object_data",     object_sys.object_pool.data_buf,      sizeof(Object) * object_cap,   sizeof(Object),    0);
-    replay_register("object_flag",     object_sys.object_pool.flag_buf,      sizeof(i32) * object_cap,      sizeof(i32),       0);
-    replay_register("object_validate", object_sys.object_pool.validate_buf,  sizeof(i8) * object_cap,       sizeof(i8),        0);
+    checkpoint_register("object_sys",      &object_sys,                          sizeof(ObjectSys),             sizeof(ObjectSys), 0);
+    checkpoint_register("object_data",     object_sys.object_pool.data_buf,      sizeof(Object) * object_cap,   sizeof(Object),    0);
+    checkpoint_register("object_flag",     object_sys.object_pool.flag_buf,      sizeof(i32) * object_cap,      sizeof(i32),       0);
+    checkpoint_register("object_validate", object_sys.object_pool.validate_buf,  sizeof(i8) * object_cap,       sizeof(i8),        0);
 }
 
 INTERNAL ObjectKey object_create(ObjectDesc* desc, Object** out_object) {

@@ -2,7 +2,7 @@
 #define ENGINE_ENTITY_ACTION_H
 
 #include "def.h"
-#include "../replay/replay.h"
+#include "../checkpoint/checkpoint.h"
 
 #define ACTION_CAP_DEFAULT  1024
 #define ACTION_DATA_I64_LEN 7
@@ -37,8 +37,8 @@ INTERNAL void action_sys_init(i32 action_cap) {
 
     mem_zero(action_sys.action_list, sizeof(Action) * action_cap);
 
-    replay_register("action_sys",  &action_sys,            sizeof(ActionSys),           sizeof(ActionSys), 0);
-    replay_register("action_list", action_sys.action_list, sizeof(Action) * action_cap, sizeof(Action),    0);
+    checkpoint_register("action_sys",  &action_sys,            sizeof(ActionSys),           sizeof(ActionSys), 0);
+    checkpoint_register("action_list", action_sys.action_list, sizeof(Action) * action_cap, sizeof(Action),    0);
 }
 
 INLINE void action_sys_set_resolve_func(ActionResolveFunc resolve_func) {

@@ -41,8 +41,8 @@ INTERNAL void graphics_sys_init(GraphicsSysDesc* desc) {
     graphics_sys.camera  = desc->camera;
     graphics_sys.ambient = desc->ambient;
 
-    replay_register("graphics_sys", &graphics_sys, sizeof(GraphicsSys), sizeof(GraphicsSys), 0);
-    replay_register("light_rig",    &light_rig,    sizeof(LightRig),    sizeof(LightRig),    0);
+    checkpoint_register("graphics_sys", &graphics_sys, sizeof(GraphicsSys), sizeof(GraphicsSys), 0);
+    checkpoint_register("light_rig",    &light_rig,    sizeof(LightRig),    sizeof(LightRig),    0);
 }
 
 INLINE void graphics_update_frame() { object_update_frame(); }

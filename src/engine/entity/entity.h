@@ -183,10 +183,10 @@ INTERNAL void entity_sys_init(i32 entity_cap) {
     entity_pool_init(&entity_sys.entity_pool, &omni_arena, entity_cap);
     entity_sys.entity_num = 0;
 
-    replay_register("entity_sys",      &entity_sys,                          sizeof(EntitySys),             sizeof(EntitySys), 0);
-    replay_register("entity_data",     entity_sys.entity_pool.data_buf,      sizeof(Entity) * entity_cap,   sizeof(Entity),    0);
-    replay_register("entity_flag",     entity_sys.entity_pool.flag_buf,      sizeof(i32) * entity_cap,      sizeof(i32),       0);
-    replay_register("entity_validate", entity_sys.entity_pool.validate_buf,  sizeof(i8) * entity_cap,       sizeof(i8),        0);
+    checkpoint_register("entity_sys",      &entity_sys,                          sizeof(EntitySys),             sizeof(EntitySys), 0);
+    checkpoint_register("entity_data",     entity_sys.entity_pool.data_buf,      sizeof(Entity) * entity_cap,   sizeof(Entity),    0);
+    checkpoint_register("entity_flag",     entity_sys.entity_pool.flag_buf,      sizeof(i32) * entity_cap,      sizeof(i32),       0);
+    checkpoint_register("entity_validate", entity_sys.entity_pool.validate_buf,  sizeof(i8) * entity_cap,       sizeof(i8),        0);
 }
 
 INLINE Entity* entity_get(EntityKey key)      { return entity_pool_get(&entity_sys.entity_pool, key); }

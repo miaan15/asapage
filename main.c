@@ -152,7 +152,6 @@ int main() {
                 entity_sys_update_tick();
                 effect_sys_update_tick();
                 action_sys_update_tick();
-                // replay_watch();
             }
         }
 
@@ -161,11 +160,6 @@ int main() {
         if (engine_mode == ENGINE_MODE_PLAY) {
             handle_fps_camera();
         } else {
-            if (!checkpoint_ui_is_open()) {
-                if (input_is_key_down(KEY_LEFT))  { replay_step_back(); }
-                if (input_is_key_down(KEY_RIGHT)) { replay_step_forward(); }
-            }
-
             editor_update_frame();
         }
 

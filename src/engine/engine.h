@@ -4,8 +4,7 @@
 #include "core/internal.h"
 #include "core/file.h"
 #include "core/input.h"
-#include "replay/replay.h"
-#include "replay/checkpoint.h"
+#include "checkpoint/checkpoint.h"
 #include "graphics/lighting.h"
 #include "graphics/graphics.h"
 #include "graphics/camera.h"
@@ -44,9 +43,7 @@ typedef struct {
     usize       frame_arena_size;
     usize       file_arena_size;
 
-    i32         replay_region_cap;
-    i32         replay_frame_cap;
-    i32         replay_patch_cap;
+    i32         checkpoint_region_cap;
 
     i32         entity_cap;
     i32         effect_cap;
@@ -64,11 +61,9 @@ typedef struct {
     .window_name          = "",                      \
     .tick_arena_size      = TICK_ARENA_SIZE_DEFAULT, \
     .frame_arena_size     = FRAME_ARENA_SIZE_DEFAULT,\
-    .file_arena_size      = FILE_ARENA_SIZE_DEFAULT, \
-    .replay_region_cap    = REPLAY_REGION_CAP_DEFAULT,\
-    .replay_frame_cap     = REPLAY_FRAME_CAP_DEFAULT, \
-    .replay_patch_cap     = REPLAY_PATCH_CAP_DEFAULT, \
-    .entity_cap           = ENTITY_CAP_DEFAULT,       \
+    .file_arena_size       = FILE_ARENA_SIZE_DEFAULT,       \
+    .checkpoint_region_cap = CHECKPOINT_REGION_CAP_DEFAULT, \
+    .entity_cap            = ENTITY_CAP_DEFAULT,            \
     .effect_cap           = EFFECT_CAP_DEFAULT,       \
     .action_cap           = ACTION_CAP_DEFAULT,       \
 })
@@ -114,12 +109,7 @@ INTERNAL void engine_init(EngineDesc* desc) {
     // sys
     file_sys_init();
     input_sys_init();
-
-    ReplayDesc replay_desc = REPLAY_DESC_DEFAULT;
-    replay_desc.region_cap = desc->replay_region_cap;
-    replay_desc.frame_cap  = desc->replay_frame_cap;
-    replay_desc.patch_cap  = desc->replay_patch_cap;
-    replay_sys_init(&replay_desc);
+    checkpoint_sys_init(desc->checkpoint_region_cap);
 
     light_rig = LIGHT_RIG_DEFAULT;
 

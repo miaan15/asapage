@@ -2,7 +2,7 @@
 #define ENGINE_EDITOR_CHECKPOINT_UI_H
 
 #include "../core/input.h"
-#include "../replay/checkpoint.h"
+#include "../checkpoint/checkpoint.h"
 
 #define CHECKPOINT_SAVE_KEY         KEY_F5
 #define CHECKPOINT_UI_KEY           KEY_F6
@@ -111,6 +111,8 @@ INTERNAL void _checkpoint_ui_clamp_scroll(void) {
 }
 
 INTERNAL void _checkpoint_ui_refresh(void) {
+    long mod_times[CHECKPOINT_UI_LIST_CAP];
+
     checkpoint_ui_sys.name_num = 0;
     if (!_checkpoint_ensure_dir()) { return; }
 
@@ -123,30 +125,36 @@ INTERNAL void _checkpoint_ui_refresh(void) {
         }
 
         const char* file_name = GetFileName(files.paths[i]);
+        i32 idx = checkpoint_ui_sys.name_num;
         string_copy_raw(
-            checkpoint_ui_sys.names[checkpoint_ui_sys.name_num],
+            checkpoint_ui_sys.names[idx],
             CHECKPOINT_NAME_MAX_LEN,
             string(file_name)
         );
+        mod_times[idx] = GetFileModTime(files.paths[i]);
         checkpoint_ui_sys.name_num++;
     }
     UnloadDirectoryFiles(files);
 
-    // newest first
+    // newest first by file modification date
     for (i32 i = 1; i < checkpoint_ui_sys.name_num; i++) {
         char name_buf[CHECKPOINT_NAME_MAX_LEN];
+        long mod_time = mod_times[i];
         string_copy_raw(name_buf, sizeof(name_buf), string(checkpoint_ui_sys.names[i]));
 
         i32 j = i - 1;
-        while (j >= 0 && _checkpoint_ui_name_compare(checkpoint_ui_sys.names[j], name_buf) < 0) {
+        while (j >= 0 && (mod_times[j] < mod_time ||
+               (mod_times[j] == mod_time && _checkpoint_ui_name_compare(checkpoint_ui_sys.names[j], name_buf) < 0))) {
             string_copy_raw(
                 checkpoint_ui_sys.names[j + 1],
                 CHECKPOINT_NAME_MAX_LEN,
                 string(checkpoint_ui_sys.names[j])
             );
+            mod_times[j + 1] = mod_times[j];
             j--;
         }
         string_copy_raw(checkpoint_ui_sys.names[j + 1], CHECKPOINT_NAME_MAX_LEN, string(name_buf));
+        mod_times[j + 1] = mod_time;
     }
 
     if (checkpoint_ui_sys.selection >= checkpoint_ui_sys.name_num) {
