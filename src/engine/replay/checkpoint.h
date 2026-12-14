@@ -1,7 +1,7 @@
-#ifndef ENGINE_CHECKPOINT_H
-#define ENGINE_CHECKPOINT_H
+#ifndef ENGINE_REPLAY_CHECKPOINT_H
+#define ENGINE_REPLAY_CHECKPOINT_H
 
-#include "file.h"
+#include "../core/file.h"
 #include "replay.h"
 
 #define CHECKPOINT_DIR_NAME         "_engine"

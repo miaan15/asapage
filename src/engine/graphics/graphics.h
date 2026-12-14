@@ -3,7 +3,7 @@
 
 #include "asset.h"
 #include "object.h"
-#include "../lighting.h"
+#include "lighting.h"
 #include <rlgl.h>
 
 typedef struct {

@@ -1,8 +1,8 @@
 #ifndef ENGINE_GRAPHICS_ASSET_H
 #define ENGINE_GRAPHICS_ASSET_H
 
-#include "../internal.h"
-#include "../file.h"
+#include "../core/internal.h"
+#include "../core/file.h"
 
 typedef struct {
     union {

@@ -1,7 +1,7 @@
-#ifndef ENGINE_CAMERA_H
-#define ENGINE_CAMERA_H
+#ifndef ENGINE_GRAPHICS_CAMERA_H
+#define ENGINE_GRAPHICS_CAMERA_H
 
-#include "graphics/graphics.h"
+#include "graphics.h"
 
 typedef struct {
     Vector3 pos;

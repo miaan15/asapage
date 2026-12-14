@@ -1,5 +1,5 @@
-#ifndef ENGINE_INPUT_H
-#define ENGINE_INPUT_H
+#ifndef ENGINE_CORE_INPUT_H
+#define ENGINE_CORE_INPUT_H
 
 #include "internal.h"
 

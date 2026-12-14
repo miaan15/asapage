@@ -1,7 +1,7 @@
-#ifndef ENGINE_REPLAY_H
-#define ENGINE_REPLAY_H
+#ifndef ENGINE_REPLAY_REPLAY_H
+#define ENGINE_REPLAY_REPLAY_H
 
-#include "internal.h"
+#include "../core/internal.h"
 
 #define REPLAY_REGION_CAP_DEFAULT   16
 #define REPLAY_FRAME_CAP_DEFAULT    256

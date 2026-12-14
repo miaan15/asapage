@@ -1,11 +1,11 @@
 #ifndef ENGINE_ENGINE_H
 #define ENGINE_ENGINE_H
 
-#include "internal.h"
-#include "file.h"
-#include "input.h"
-#include "replay.h"
-#include "lighting.h"
+#include "core/internal.h"
+#include "core/file.h"
+#include "core/input.h"
+#include "replay/replay.h"
+#include "graphics/lighting.h"
 #include "graphics/graphics.h"
 
 typedef struct {

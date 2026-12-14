@@ -1,8 +1,8 @@
 #ifndef ENGINE_EDITOR_REPLAY_TIMELINE_H
 #define ENGINE_EDITOR_REPLAY_TIMELINE_H
 
-#include "../replay.h"
-#include "../input.h"
+#include "../replay/replay.h"
+#include "../core/input.h"
 
 #define REPLAY_TIMELINE_MARGIN      40
 #define REPLAY_TIMELINE_HEIGHT      24

@@ -1,7 +1,7 @@
-#ifndef ENGINE_LIGHTING_H
-#define ENGINE_LIGHTING_H
+#ifndef ENGINE_GRAPHICS_LIGHTING_H
+#define ENGINE_GRAPHICS_LIGHTING_H
 
-#include "internal.h"
+#include "../core/internal.h"
 
 #define MAX_LIGHT_NUM 3
 

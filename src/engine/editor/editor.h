@@ -1,8 +1,8 @@
 #ifndef ENGINE_EDITOR_H
 #define ENGINE_EDITOR_H
 
-#include "../input.h"
-#include "../camera.h"
+#include "../core/input.h"
+#include "../graphics/camera.h"
 #include "replay_timeline.h"
 
 #define EDITOR_CAMERA_MOVE_SPEED   10.0f
