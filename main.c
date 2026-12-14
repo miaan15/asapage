@@ -381,7 +381,7 @@ INTERNAL void update_game_tick(void) {
     camera_set_pos(Vector3Lerp(camera_get_pos(), desired_cam, 0.25f));
 }
 
-int main(void) {
+int main(int argc, char** argv) {
     EngineDesc engine_desc = ENGINE_DESC_DEFAULT;
     engine_desc.window_width  = 1600;
     engine_desc.window_height = 900;
@@ -398,7 +398,7 @@ int main(void) {
     // asset keys are process-local and rebuilt by handle_load_models(), only gameplay state is checkpointed
     checkpoint_register("game_state", &game, sizeof(game), sizeof(GameState), 0);
 
-    engine_hotreload();
+    engine_hotreload(argc, argv);
 
     while (engine_on_frame()) {
         if (input_is_key_down(KEY_ESCAPE)) {

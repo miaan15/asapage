@@ -16,7 +16,7 @@ done
 ./build.sh $build_args
 
 cmd="./$name"
-[ "$1" = "-gdb" ] && cmd="gdb $cmd"
+[ "$1" = "-gdb" ] && { shift; cmd="gdb --args ./$name"; }
 
 echo "$cmd"
-$cmd
+$cmd "$@"

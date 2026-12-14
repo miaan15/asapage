@@ -9,8 +9,5 @@ if [ -z "$checkpoint_name" ] || [ ! -f "$checkpoint_dir/$checkpoint_name" ]; the
   exec ./run.sh "$@"
 fi
 
-ASAPAGE_CHECKPOINT="$checkpoint_name"
-export ASAPAGE_CHECKPOINT
-
-echo "hotreload: trying [$ASAPAGE_CHECKPOINT]"
-exec ./run.sh "$@"
+echo "hotreload: trying [$checkpoint_name]"
+exec ./run.sh -- "$@" "$checkpoint_name"

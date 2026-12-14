@@ -10,8 +10,6 @@
 #include "graphics/camera.h"
 #include "entity/entity.h"
 
-#include <stdlib.h>
-
 typedef struct {
     i32 tps;
 } EngineConfigs;
@@ -202,8 +200,8 @@ INTERNAL void engine_draw_end() {
     EndDrawing();
 }
 
-INTERNAL void engine_hotreload() {
-    const char* name = getenv("ASAPAGE_CHECKPOINT");
+INTERNAL void engine_hotreload(int argc, char** argv) {
+    const char* name = (argc > 1) ? argv[1] : NULL;
     if (name == NULL || name[0] == '\0') { return; }
 
     if (checkpoint_load(name)) {
