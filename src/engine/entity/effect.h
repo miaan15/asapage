@@ -195,10 +195,14 @@ INTERNAL void effect_sys_init(i32 effect_cap) {
     effect_sys.effect_num   = 0;
     effect_sys.resolve_func = NULL;
 
-    checkpoint_register("effect_sys",      &effect_sys,                          sizeof(EffectSys),             sizeof(EffectSys), 0);
-    checkpoint_register("effect_data",     effect_sys.effect_pool.data_buf,      sizeof(Effect) * effect_cap,   sizeof(Effect),    0);
-    checkpoint_register("effect_flag",     effect_sys.effect_pool.flag_buf,      sizeof(i32) * effect_cap,      sizeof(i32),       0);
-    checkpoint_register("effect_validate", effect_sys.effect_pool.validate_buf,  sizeof(i8) * effect_cap,       sizeof(i8),        0);
+    // only scalar pool state is checkpointed; buffers and pointers are rebuilt on init
+    checkpoint_register("effect_len",      &effect_sys.effect_pool.len,           sizeof(i32), sizeof(i32), 0);
+    checkpoint_register("effect_freelist", &effect_sys.effect_pool.freelist_head, sizeof(i32), sizeof(i32), 0);
+    checkpoint_register("effect_max_idx",  &effect_sys.effect_pool.max_idx,       sizeof(i32), sizeof(i32), 0);
+    checkpoint_register("effect_num",      &effect_sys.effect_num,                sizeof(i32), sizeof(i32), 0);
+    checkpoint_register("effect_data",     effect_sys.effect_pool.data_buf,       sizeof(Effect) * effect_cap, sizeof(Effect), 0);
+    checkpoint_register("effect_flag",     effect_sys.effect_pool.flag_buf,       sizeof(i32) * effect_cap,    sizeof(i32),    0);
+    checkpoint_register("effect_validate", effect_sys.effect_pool.validate_buf,   sizeof(i8) * effect_cap,     sizeof(i8),     0);
 }
 
 INLINE void effect_sys_set_resolve_func(EffectResolveFunc resolve_func) {

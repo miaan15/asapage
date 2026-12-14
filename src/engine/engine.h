@@ -207,6 +207,8 @@ INTERNAL void engine_hotreload() {
     if (name == NULL || name[0] == '\0') { return; }
 
     if (checkpoint_load(name)) {
+        object_sys_rebind_assets();
+        entity_sys_repair_holders();
         log_info("engine_hotreload: Loaded [%S]", name);
     } else {
         log_warn("engine_hotreload: Failed to load [%S]; starting fresh", name);

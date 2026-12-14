@@ -5,13 +5,13 @@
 #include "engine/core/file.h"
 #include "engine/core/input.h"
 #include "engine/checkpoint/checkpoint.h"
-#include "engine/editor/checkpoint_ui.h"
-#include "engine/editor/editor.h"
 #include "engine/graphics/camera.h"
 #include "engine/graphics/asset.h"
 #include "engine/graphics/object.h"
 #include "engine/graphics/graphics.h"
 #include "engine/entity/entity.h"
+#include "engine/editor/checkpoint_ui.h"
+#include "engine/editor/editor.h"
 #include "engine/engine.h"
 
 #endif

@@ -7,7 +7,7 @@
 #include "effect.h"
 
 #define ENTITY_CAP_DEFAULT  4096
-#define ENTITY_DATA_U64_LEN 32
+#define ENTITY_DATA_U64_LEN 16
 
 typedef struct Entity Entity;
 typedef void (*EntityUpdateFunc)(Entity* entity);
@@ -183,10 +183,14 @@ INTERNAL void entity_sys_init(i32 entity_cap) {
     entity_pool_init(&entity_sys.entity_pool, &omni_arena, entity_cap);
     entity_sys.entity_num = 0;
 
-    checkpoint_register("entity_sys",      &entity_sys,                          sizeof(EntitySys),             sizeof(EntitySys), 0);
-    checkpoint_register("entity_data",     entity_sys.entity_pool.data_buf,      sizeof(Entity) * entity_cap,   sizeof(Entity),    0);
-    checkpoint_register("entity_flag",     entity_sys.entity_pool.flag_buf,      sizeof(i32) * entity_cap,      sizeof(i32),       0);
-    checkpoint_register("entity_validate", entity_sys.entity_pool.validate_buf,  sizeof(i8) * entity_cap,       sizeof(i8),        0);
+    // only scalar pool state is checkpointed; buffers and pointers are rebuilt on init
+    checkpoint_register("entity_len",      &entity_sys.entity_pool.len,           sizeof(i32), sizeof(i32), 0);
+    checkpoint_register("entity_freelist", &entity_sys.entity_pool.freelist_head, sizeof(i32), sizeof(i32), 0);
+    checkpoint_register("entity_max_idx",  &entity_sys.entity_pool.max_idx,       sizeof(i32), sizeof(i32), 0);
+    checkpoint_register("entity_num",      &entity_sys.entity_num,                sizeof(i32), sizeof(i32), 0);
+    checkpoint_register("entity_data",     entity_sys.entity_pool.data_buf,       sizeof(Entity) * entity_cap, sizeof(Entity), 0);
+    checkpoint_register("entity_flag",     entity_sys.entity_pool.flag_buf,       sizeof(i32) * entity_cap,    sizeof(i32),    0);
+    checkpoint_register("entity_validate", entity_sys.entity_pool.validate_buf,   sizeof(i8) * entity_cap,     sizeof(i8),     0);
 }
 
 INLINE Entity* entity_get(EntityKey key)      { return entity_pool_get(&entity_sys.entity_pool, key); }
@@ -314,6 +318,33 @@ INTERNAL void entity_attach_object_holder_update(EntityAttachedObjectHolder* hol
         obj->pos   = Vector3Add(owner->pos, attached.local_pos);
         obj->rot   = QuaternionMultiply(owner->rot, attached.local_rot);
         obj->scale = Vector3Multiply(owner->scale, attached.local_scale);
+    }
+}
+
+INTERNAL bool _entity_attach_holder_list_valid(EntityAttachedObjectHolder* holder) {
+    assert(holder != NULL);
+    if (holder->list == NULL || holder->len == 0) { return true; }
+
+    usize list_size = sizeof(AttachedObject) * (usize)holder->len;
+    uptr  list_addr = (uptr)holder->list;
+    for (i32 i = 0; i < 2; i++) {
+        uptr start = (uptr)tick_arena_buf[i].buf;
+        uptr end   = start + tick_arena_buf[i].size;
+        if (list_addr >= start && list_addr + list_size <= end) { return true; }
+    }
+    return false;
+}
+
+INTERNAL void entity_sys_repair_holders(void) {
+    i32 _pool_idx = 0;
+    Entity* iter_entity;
+    while (entity_pool_iterate(&entity_sys.entity_pool, &_pool_idx, &iter_entity, NULL)) {
+        // attach lists live in the tick arena, a restored pointer is only valid in the same process
+        if (!_entity_attach_holder_list_valid(&iter_entity->attach_object_holder)) {
+            iter_entity->attach_object_holder.list = NULL;
+            iter_entity->attach_object_holder.len  = 0;
+            iter_entity->attach_object_holder.cap  = 0;
+        }
     }
 }
 

@@ -37,8 +37,8 @@ INTERNAL void action_sys_init(i32 action_cap) {
 
     mem_zero(action_sys.action_list, sizeof(Action) * action_cap);
 
-    checkpoint_register("action_sys",  &action_sys,            sizeof(ActionSys),           sizeof(ActionSys), 0);
-    checkpoint_register("action_list", action_sys.action_list, sizeof(Action) * action_cap, sizeof(Action),    0);
+    checkpoint_register("action_len",  &action_sys.action_len, sizeof(i32),                sizeof(i32), 0);
+    checkpoint_register("action_list", action_sys.action_list, sizeof(Action) * action_cap, sizeof(Action), 0);
 }
 
 INLINE void action_sys_set_resolve_func(ActionResolveFunc resolve_func) {

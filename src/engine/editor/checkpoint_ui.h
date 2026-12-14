@@ -186,6 +186,9 @@ INTERNAL void _checkpoint_ui_load_selected(void) {
 
     const char* name = checkpoint_ui_sys.names[checkpoint_ui_sys.selection];
     if (checkpoint_load(name)) {
+        // restored object/entity slots hold process-local pointers; re-resolve them
+        object_sys_rebind_assets();
+        entity_sys_repair_holders();
         _checkpoint_ui_set_status("Checkpoint loaded", false);
     } else {
         _checkpoint_ui_set_status("Failed to load checkpoint", true);

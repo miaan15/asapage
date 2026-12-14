@@ -21,6 +21,9 @@ typedef struct {
     i32         idx;
     i8          validate;
 
+    MeshKey     mesh_key;
+    MaterialKey material_key;
+
     Mesh        mesh;
     Material    material;
 
@@ -159,10 +162,14 @@ INTERNAL void object_sys_init(i32 object_cap) {
     object_pool_init(&object_sys.object_pool, &omni_arena, object_cap);
     object_sys.object_num = 0;
 
-    checkpoint_register("object_sys",      &object_sys,                          sizeof(ObjectSys),             sizeof(ObjectSys), 0);
-    checkpoint_register("object_data",     object_sys.object_pool.data_buf,      sizeof(Object) * object_cap,   sizeof(Object),    0);
-    checkpoint_register("object_flag",     object_sys.object_pool.flag_buf,      sizeof(i32) * object_cap,      sizeof(i32),       0);
-    checkpoint_register("object_validate", object_sys.object_pool.validate_buf,  sizeof(i8) * object_cap,       sizeof(i8),        0);
+    // only scalar pool state is checkpointed; buffers and pointers are rebuilt on init
+    checkpoint_register("object_len",      &object_sys.object_pool.len,           sizeof(i32), sizeof(i32), 0);
+    checkpoint_register("object_freelist", &object_sys.object_pool.freelist_head, sizeof(i32), sizeof(i32), 0);
+    checkpoint_register("object_max_idx",  &object_sys.object_pool.max_idx,       sizeof(i32), sizeof(i32), 0);
+    checkpoint_register("object_num",      &object_sys.object_num,                sizeof(i32), sizeof(i32), 0);
+    checkpoint_register("object_data",     object_sys.object_pool.data_buf,       sizeof(Object) * object_cap, sizeof(Object), 0);
+    checkpoint_register("object_flag",     object_sys.object_pool.flag_buf,       sizeof(i32) * object_cap,    sizeof(i32),    0);
+    checkpoint_register("object_validate", object_sys.object_pool.validate_buf,   sizeof(i8) * object_cap,     sizeof(i8),     0);
 }
 
 INTERNAL ObjectKey object_create(ObjectDesc* desc, Object** out_object) {
@@ -173,6 +180,8 @@ INTERNAL ObjectKey object_create(ObjectDesc* desc, Object** out_object) {
         return key;
     }
 
+    new_object->mesh_key      = desc->mesh_key;
+    new_object->material_key  = desc->material_key;
     new_object->mesh          = *mesh_get(desc->mesh_key);
     new_object->material      = *material_get(desc->material_key);
     new_object->pos           = new_object->last_tick_pos = new_object->frame_pos = desc->pos;
@@ -199,6 +208,16 @@ INLINE bool object_destroy(ObjectKey key) {
 
 INLINE Object* object_get(ObjectKey key)      { return object_pool_get(&object_sys.object_pool, key); }
 INLINE bool    object_is_alive(ObjectKey key) { return object_pool_is_alive(&object_sys.object_pool, key); }
+
+INTERNAL void object_sys_rebind_assets(void) {
+    i32 _pool_idx = 0;
+    Object* iter_object;
+    while (object_pool_iterate(&object_sys.object_pool, &_pool_idx, &iter_object, NULL)) {
+        // GPU ids and asset pointers are process-local, re-resolve them from the saved keys
+        iter_object->mesh     = *mesh_get(iter_object->mesh_key);
+        iter_object->material = *material_get(iter_object->material_key);
+    }
+}
 
 INTERNAL void object_update_frame() {
     i32 _pool_idx = 0;

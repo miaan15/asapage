@@ -167,8 +167,9 @@ INTERNAL void _setup_line(RoadLine* line, i32 line_idx) {
     f32 z = -line_idx * LINE_SPACING;
     f32 ground_y = (line->type == LINE_TYPE_GRASS) ? (-0.5f + GRASS_OFFSET_Y) : -0.5f;
 
-    Object* ground = object_get(line->ground_key);
-    ground->material      = *material_get((line->type == LINE_TYPE_GRASS) ? game.grass_material_key : game.road_material_key);
+    Object* ground        = object_get(line->ground_key);
+    ground->material_key  = (line->type == LINE_TYPE_GRASS) ? game.grass_material_key : game.road_material_key;
+    ground->material      = *material_get(ground->material_key);
     ground->pos           = (Vector3){ 0.0f, ground_y, z };
     ground->last_tick_pos = ground->pos;
     ground->frame_pos     = ground->pos;
@@ -393,6 +394,10 @@ int main(void) {
     graphics_sys.light_list[1] = (Light){ .enabled = 1, .dir = {  0.4f, -0.5f,  0.6f }, .color = { 0.3f, 0.3f, 0.35f, 1.0f } };
 
     game_init_world();
+
+    // asset keys are process-local and rebuilt by handle_load_models(), only gameplay state is checkpointed
+    checkpoint_register("game_state", &game, sizeof(game), sizeof(GameState), 0);
+
     engine_hotreload();
 
     while (engine_on_frame()) {
